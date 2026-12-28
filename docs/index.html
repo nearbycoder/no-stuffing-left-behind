@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>No Stuffing Left Behind</title>
+<meta name="description" content="A plush army defends the attic every night, badly. You have the needle. A free browser game about mending: draw one red thread from toy to toy, and pull it tight.">
+<meta name="theme-color" content="#22141b">
+<link rel="canonical" href="https://nearbycoder.github.io/no-stuffing-left-behind/">
+<link rel="icon" href="media/icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="No Stuffing Left Behind">
+<meta property="og:description" content="They do the fighting. You do the sewing. A free browser game.">
+<meta property="og:image" content="https://nearbycoder.github.io/no-stuffing-left-behind/media/cover.jpg">
+<meta property="og:url" content="https://nearbycoder.github.io/no-stuffing-left-behind/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/averia-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#how">Skip to how it plays</a>
+<header class="hero">
+  <img class="hero-pic" src="media/hero.webp" srcset="media/hero-900.webp 900w, media/hero.webp 2000w" sizes="100vw" width="2000" height="1250" alt="Thimble, a small white mouse with a needle taller than she is, stands between a worried corduroy rabbit and a bear with an eyepatch whose head is leaking stuffing." fetchpriority="high">
+  <div class="hero-in">
+    <h1 id="title"><span>No Stuffing</span> <span>Left Behind</span></h1>
+    <p class="tag">They do the fighting. You do the sewing.</p>
+    <p><a class="btn" href="play/">Pick up the needle</a></p>
+    <p class="small">Free, in your browser. The whole story takes about two to three hours.</p>
+  </div>
+  <button id="loose" aria-label="A loose thread. Pull it?"><svg viewBox="0 0 40 150" aria-hidden="true"><path d="M20 -4C12 24 29 44 19 70S26 112 20 128" fill="none" stroke="#ff5a45" stroke-width="4.500" stroke-linecap="round"/><path d="M20 126l-6 14M20 126l1 17M20 126l8 12" stroke="#ff8a70" stroke-width="2.500" stroke-linecap="round"/></svg></button>
+</header>
+
+<main id="quilt">
+  <section class="patch gingham" id="how">
+    <div class="split">
+      <div>
+        <h2>One red thread</h2>
+        <p>The toys in the attic fight the moths by themselves. They're very brave and not very good. Seams go, stuffing goes everywhere, and that's where you come in.</p>
+        <p>Drag a thread from toy to toy and let go. Everyone on it is mended at once, and sewn together: they share the knocks, the mending and their tricks until it snaps.</p>
+        <p>This page came apart too. <b>Drag from one button to the other</b> and see if you can put it right.</p>
+      </div>
+      <figure><video id="loop" muted loop playsinline preload="none" poster="media/loop.jpg" width="960" height="540" aria-label="A glowing red thread is drawn through four toys and pulled tight. Their seams close."><source src="media/loop.mp4" type="video/mp4"></video></figure>
+    </div>
+  </section>
+
+  <section class="patch velvet" id="film">
+    <h2>A minute in the attic</h2>
+    <video controls preload="none" playsinline poster="media/poster.jpg" width="1280" height="720" id="trailer">
+      <source src="media/trailer.mp4" type="video/mp4" media="(max-width: 1100px)"><source src="media/trailer-hd.mp4" type="video/mp4"><source src="media/trailer.mp4" type="video/mp4">
+      <track kind="captions" src="media/trailer.vtt" srclang="en" label="English" default>
+    </video>
+    <p class="small">Filmed inside the game, one frame at a time. <a href="media/transcript.txt">Read the transcript</a>.</p>
+  </section>
+
+  <section class="patch corduroy" id="army">
+    <h2>Who's on the thread</h2>
+    <p class="lead">Sixteen toys, each with a trick of its own and an opinion about it. Sew two together and they swap tricks. Here are some of them.</p>
+    <ul class="mugs" id="mugs"></ul>
+  </section>
+
+  <section class="patch denim" id="sewing">
+    <h2>It doesn't stay a mending job</h2>
+    <ol class="grow">
+      <li><b>Mend.</b> Close the seams, put the stuffing back.</li>
+      <li><b>Shape.</b> Three corners make a tent. A ring sets everyone spinning. Cross your thread for a bow, or make a star and everything stops to look.</li>
+      <li><b>Trip.</b> Run a thread between two bits of furniture and wait.</li>
+      <li><b>Patch.</b> Sew a scrap of one toy onto another. Give the rabbit crocodile teeth.</li>
+      <li><b>Quilt.</b> Sew the whole army into one very large idea.</li>
+      <li><b>And then,</b> late one night, try the thread on a moth.</li>
+    </ol>
+    <div class="ways"><div><h3>Lifeline</h3><p>One long thread and everybody on it. Nobody goes down alone.</p></div><div><h3>Overstuffed</h3><p>Fill them past the seams, then let them burst.</p></div><div><h3>Tripwire</h3><p>The room does the fighting. Your thread bites.</p></div><div><h3>Patchwork</h3><p>Everybody is a bit of everybody else.</p></div></div>
+    <p>On <b>Wash Day</b> the stuffing and patches come out, and every scar becomes embroidery that never does. A toy who's been through it looks like it.</p>
+  </section>
+
+  <section class="patch linen" id="pictures">
+    <h2>From the first night to the last but one</h2>
+    <div class="shots" id="shots"></div>
+  </section>
+
+  <section class="patch wool" id="hands">
+    <h2>However you hold a needle</h2>
+    <div class="ways"><div><h3>Finger</h3><p>Drag from toy to toy. Let go to pull it tight.</p></div><div><h3>Mouse</h3><p>The same. Right click drops the thread.</p></div><div><h3>Keyboard</h3><p>Arrows hop between toys. Hold <kbd>Space</kbd>, hop, let go. <kbd>B</kbd> sews on the next patch.</p></div><div><h3>Gamepad</h3><p>Stick to hop, hold <kbd>A</kbd> to draw, <kbd>Y</kbd> for the next patch.</p></div></div>
+    <p>Time slows down while you draw. There are captions, gentler nights, less movement, fewer flashes and separate volumes in the settings. A few of Corduroy's and Nell's lines are played on instruments instead of spoken, and always have captions.</p>
+    <p>It saves in your browser. No sign-in, no ads, no tracking.</p>
+  </section>
+
+  <section class="patch paper" id="made">
+    <h2>Made by</h2>
+    <p>nearbycoder, with Claude, which wrote the code. The rules are written in <b>Blood</b> and run as WebAssembly. The toys, cloth and lamplight are drawn in the browser from shapes and textures made in code.</p>
+    <p>Music, sound effects and most voices were generated with OpenAI Sound. The voices of the General, Gerald and Flutterby were generated with ElevenLabs. Concept art was generated with OpenAI ImageGen, and isn't in the game. Lettering is Averia Serif Libre by Dan Sayers.</p>
+    <p class="links"><a href="https://github.com/nearbycoder/no-stuffing-left-behind">Source code</a> <a href="https://buymeacoffee.com/nearbycoder">Buy me a coffee</a> <a href="media/transcript.txt">Trailer transcript</a></p>
+    <p class="small">Code: MIT. Pictures, sound and words: CC BY 4.0.</p>
+    <button id="box" aria-label="donate: a cardboard box, taped shut"><span>donate</span></button>
+  </section>
+</main>
+<footer><p id="count" role="status"></p><p><a class="btn" href="play/">Go up to the attic</a></p></footer>
+<canvas id="sewn" aria-hidden="true"></canvas>
+<button id="hush" aria-pressed="false">Sound on</button>
+<div id="word" role="status" aria-live="polite"></div>
+<script type="module" src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,563 @@
+namespace sim
+
+// How the toys fight by themselves: badly, but each in their own way.
+
+/// Harm of the next strike with every bond, pattern and grudge counted.
+pub fn harm_now(w: World, i: u64) -> f64 {
+    let t = w.toys[i]
+    let d = strike(w.k, i) * (1.0 + t.wrath)
+    if t.over > 0.0 && has(w.k, O_ROUND) { d *= 1.25 }
+    if i == NELL && temper_is(w.k, NELL, 1) { d *= 1.0 + t.ramp }
+    if i == KNIT && temper_is(w.k, KNIT, 2) { d *= 1.0 + t.ramp }
+    d *= 1.0 + 0.2 * power(w, i, GERALD)
+    if t.link > 0 {
+        let th = w.threads[t.link - 1]
+        let n = toys_on(th)
+        if has(w.k, L_ALL) { d *= 1.0 + 0.10 * n.to_f64() }
+        if has(w.k, P_HARLE) { d *= 1.0 + 0.10 * bits(t.lent) }
+    }
+    if has(w.k, BUDDY) {
+        for o in 0..TOYS {
+            if o != i && ready(w, o) && mag(w.toys[o].x - t.x, w.toys[o].y - t.y) < 1.9 { return d * 1.2 }
+        }
+    }
+    d
+}
+
+pub fn bits(m: u64) -> f64 {
+    let n: f64 = 0.0
+    for b in 0..TOYS {
+        if m & (1u64 << b) != 0 { n += 1.0 }
+    }
+    n
+}
+
+pub fn reach_of(w: World, i: u64) -> f64 {
+    let r = KINDS[i].reach
+    if i == GERALD && temper_is(w.k, GERALD, 1) { r = 14.0 }
+    if i == CINDER && temper_is(w.k, CINDER, 1) { r += 1.0 }
+    r *= 1.0 + 0.3 * (if i == GERALD { 0.0 } else { power(w, i, GERALD) })
+    if has(w.k, DRILL) && w.k.slot[i] < 9 && row_of(w.k.slot[i]) == 3 {
+        r *= 1.0 + 0.25 * parade(w.k)
+        if formation(w.k) == 3 { r *= 1.2 }
+    }
+    r
+}
+
+pub fn quickness(w: World, i: u64) -> f64 {
+    let t = w.toys[i]
+    let q: f64 = 1.0 + 0.25 * power(w, i, MONTY)
+    if has(w.k, SOCKS) { q *= 1.12 }
+    if sewn(w.k, i, M_BOLT) { q *= 1.25 }
+    if t.haste > 0.0 { q *= 1.35 }
+    if has(w.k, BUNTING) && t.link > 0 { q *= 1.2 }
+    if t.wet > 0.0 { q *= 0.85 }
+    // With the lamp out, only the glow of a thread shows them what to hit.
+    if w.twist == 1 && t.link == 0 { q *= 0.4 }
+    if ready(w, MONTY) && i != MONTY {
+        let near: f64 = if temper_is(w.k, MONTY, 1) { 9.0 } else { 3.6 }
+        if mag(w.toys[MONTY].x - t.x, w.toys[MONTY].y - t.y) < near { q *= 1.15 }
+    }
+    q
+}
+
+/// Everyone has their own idea of who to hit.
+priv fn choose(w: World, i: u64) -> u64 {
+    let t = w.toys[i]
+    let best: u64 = NONE
+    let low: f64 = 1000000.0
+    let far = KINDS[i].reach > 3.0
+    let home_x = if w.k.slot[i] < 9 { post_x(w.k.slot[i]) } else { t.x }
+    let home_y = if w.k.slot[i] < 9 { post_y(w.k.slot[i]) } else { t.y }
+    let leash: f64 = if i == REGINALD && temper_is(w.k, REGINALD, 2) { 3.0 } else if i == MONTY || i == BARBARA { 3.2 } else if i == REGINALD || i == KNIT || i == DUCHESS { 8.5 } else { 5.5 }
+    for f in 0..FOES {
+        let e = w.foes[f]
+        if e.on == 0 || e.state == 6 || e.x > FIELD_W + 0.2 { continue }
+        let d = mag(e.x - t.x, e.y - t.y)
+        let from_home = mag(e.x - home_x, e.y - home_y)
+        if !far && from_home > leash && d > 1.8 { continue }
+        let score = d
+        if i == REGINALD { score = d * 0.5 - lower(4.0, e.r * 4.0) }
+        if i == CORDUROY || i == GERALD {
+            if flies(e.kind) { score -= 2.0 }
+        }
+        if i == DUCHESS { score = d * 0.5 - e.x * 0.35 }
+        if i == NELL { score = d - lower(3.0, crowd(w, e.x, e.y, 1.7)) }
+        if e.kind == F_THIEF { score -= 3.0 }
+        if e.state == 4 { score += 2.0 }
+        // Leave room: somebody is already seeing to that one.
+        for o in 0..TOYS {
+            if o != i && w.toys[o].on == 1 && w.toys[o].state < 5 && w.toys[o].target == f { score += if e.kind >= 16 { 0.0 } else { 0.7 } }
+        }
+        if f == t.target { score -= 0.8 }
+        if score < low {
+            low = score
+            best = f
+        }
+    }
+    best
+}
+
+pub fn crowd(w: World, x: f64, y: f64, r: f64) -> f64 {
+    let n: f64 = 0.0
+    for f in 0..FOES {
+        if w.foes[f].on == 1 && w.foes[f].state != 6 && mag(w.foes[f].x - x, w.foes[f].y - y) < r { n += 1.0 }
+    }
+    n
+}
+
+pub fn toys_step(mut w: World, dt: f64) {
+    for i in 0..TOYS {
+        if w.toys[i].on == 0 || w.toys[i].state == 5 { continue }
+        toy_step(mut w, i, dt)
+    }
+    // Plush does not overlap, it squashes: nudge neighbours apart.
+    for i in 0..TOYS {
+        if w.toys[i].on == 0 || w.toys[i].state == 5 { continue }
+        for o in (i + 1)..TOYS {
+            if w.toys[o].on == 0 || w.toys[o].state == 5 { continue }
+            let dx = w.toys[o].x - w.toys[i].x
+            let dy = w.toys[o].y - w.toys[i].y
+            // Elbow room, so every face and every ring can be seen and picked.
+            let gap = upper(1.95, (KINDS[i].r + KINDS[o].r) * 1.4)
+            let d = mag(dx, dy)
+            if d < gap && d > 0.001 {
+                let push = (gap - d) / d * 0.12
+                w.toys[i].x -= dx * push
+                w.toys[i].y -= dy * push
+                w.toys[o].x += dx * push
+                w.toys[o].y += dy * push
+            }
+        }
+        w.toys[i].x = bound(w.toys[i].x, 3.5, 18.6)
+        w.toys[i].y = bound(w.toys[i].y, 1.1, 10.0)
+    }
+}
+
+priv fn toy_step(mut w: World, i: u64, dt: f64) {
+    w.toys[i].flash = fade(w.toys[i].flash, dt * 5.0)
+    w.toys[i].glow = fade(w.toys[i].glow, dt * 1.6)
+    w.toys[i].guard = fade(w.toys[i].guard, dt)
+    w.toys[i].haste = fade(w.toys[i].haste, dt)
+    w.toys[i].dodge = fade(w.toys[i].dodge, dt)
+    w.toys[i].stun = fade(w.toys[i].stun, dt)
+    w.toys[i].shield_t = fade(w.toys[i].shield_t, dt)
+    if w.toys[i].shield_t <= 0.0 { w.toys[i].shield = 0.0 }
+    let dry: f64 = if power(w, i, CINDER) > 0.0 { 5.0 } else { 1.0 }
+    w.toys[i].wet = fade(w.toys[i].wet, dt * dry)
+    w.toys[i].t += dt
+    let t = w.toys[i]
+    if t.state == 2 {
+        w.toys[i].speed = 0.0
+        w.toys[i].vx *= 0.9
+        w.toys[i].vy *= 0.9
+        w.toys[i].x += w.toys[i].vx * dt
+        w.toys[i].y += w.toys[i].vy * dt
+        return
+    }
+    if t.grit > 0.0 {
+        w.toys[i].grit -= dt
+        w.toys[i].hp = upper(w.toys[i].hp, 1.0)
+        if w.toys[i].grit <= 0.0 && w.toys[i].hp < t.max * 0.12 {
+            w.toys[i].grit = 0.0
+            down(mut w, i, C_HEAVY)
+            return
+        }
+    }
+    passives(mut w, i, dt)
+    if t.over > 0.0 && !sewn(w.k, i, M_HONEY) { w.toys[i].over = fade(t.over, t.max * 0.012 * dt) }
+    // Open tears leak.
+    if t.tears > 0 && w.phase == 1 && w.stage < 2 {
+        let leak = t.max * 0.0045 * t.tears.to_f64() * dt
+        w.toys[i].hp = upper(1.0, w.toys[i].hp - leak)
+    }
+    if t.state == 3 {
+        whirl(mut w, i, dt)
+        return
+    }
+    if t.state == 4 {
+        leap(mut w, i, dt)
+        return
+    }
+    // Catherine Wheel: the second bang.
+    if t.timer < 0.0 { w.toys[i].timer = 0.0 }
+    if t.timer > 0.0 && has(w.k, WHEEL) {
+        w.toys[i].timer -= dt
+        if w.toys[i].timer <= 0.0 { burst(mut w, t.x, t.y, 2.4, strike(w.k, i) * 1.8 + mend_power(w.k) * 0.6, i) }
+    }
+    if t.stun > 0.0 {
+        drift(mut w, i, 0.0, 0.0, dt)
+        return
+    }
+    if w.phase != 1 || (w.stage >= 1 && w.stage < 4) {
+        muster(mut w, i, dt)
+        return
+    }
+    w.toys[i].think -= dt
+    if w.toys[i].think <= 0.0 || t.target >= FOES || w.foes[t.target].on == 0 || w.foes[t.target].state == 6 {
+        let next = choose(w, i)
+        if next != t.target && temper_is(w.k, KNIT, 2) && i == KNIT { w.toys[i].ramp = 0.0 }
+        w.toys[i].target = next
+        w.toys[i].think = 0.35 + 0.1 * (i % 3).to_f64()
+    }
+    w.toys[i].cool = fade(w.toys[i].cool, dt * quickness(w, i))
+    let f = w.toys[i].target
+    if t.state == 1 {
+        w.toys[i].act += dt * quickness(w, i) / (KINDS[i].period * 0.5)
+        drift(mut w, i, 0.0, 0.0, dt)
+        if f < FOES && w.foes[f].on == 1 { face_to(mut w, i, w.foes[f].x, w.foes[f].y, 12.0 * dt) }
+        if t.act < 0.5 && w.toys[i].act >= 0.5 && f < FOES && w.foes[f].on == 1 {
+            let reach = reach_of(w, i) + w.foes[f].r + 0.8
+            if mag(w.foes[f].x - t.x, w.foes[f].y - t.y) < reach {
+                let d = harm_now(w, i)
+                swing_as(mut w, i, i, f, d)
+                if has(w.k, P_CLAWS) && w.foes[f].on == 1 {
+                    if w.k.graft[i] < TOYS { swing_as(mut w, i, w.k.graft[i], f, d * 0.6) }
+                    if w.k.graft2[i] < TOYS && w.foes[f].on == 1 { swing_as(mut w, i, w.k.graft2[i], f, d * 0.6) }
+                }
+                w.toys[i].hits += 1
+                if has(w.k, COTTON) && w.toys[i].hits % 6 == 0 && w.foes[f].on == 1 { fire(mut w, 6, t.x, t.y, f, d * 1.5, i) }
+            }
+        }
+        if w.toys[i].act >= 1.0 {
+            w.toys[i].state = 0
+            w.toys[i].act = 0.0
+            w.toys[i].cool = KINDS[i].period * 0.5
+        }
+        return
+    }
+    if f >= FOES {
+        muster(mut w, i, dt)
+        return
+    }
+    let e = w.foes[f]
+    let dx = e.x - t.x
+    let dy = e.y - t.y
+    let d = upper(0.01, mag(dx, dy))
+    let reach = reach_of(w, i) + e.r
+    if d < reach {
+        face_to(mut w, i, e.x, e.y, 9.0 * dt)
+        if t.cool <= 0.0 {
+            w.toys[i].state = 1
+            w.toys[i].act = 0.0
+        }
+        // The Corporal would rather be further away.
+        let back: f64 = if i == CORDUROY && d < 2.6 { -0.8 } else { 0.0 }
+        drift(mut w, i, dx / d * back, dy / d * back, dt)
+        return
+    }
+    if KINDS[i].reach > 3.0 && w.k.slot[i] < 9 {
+        // Archers shuffle forward a little but keep their place in the line.
+        let hx = post_x(w.k.slot[i]) + 1.6
+        let go: f64 = if t.x < hx { 1.0 } else { 0.0 }
+        drift(mut w, i, dx / d * go, dy / d * 0.6, dt)
+    } else {
+        let dash: f64 = if i == REGINALD && temper_is(w.k, REGINALD, 1) && d > 2.0 { 2.1 } else { 1.0 }
+        drift(mut w, i, dx / d * dash, dy / d * dash, dt)
+    }
+    face_to(mut w, i, e.x, e.y, 7.0 * dt)
+}
+
+pub fn face_to(mut w: World, i: u64, x: f64, y: f64, rate: f64) {
+    w.toys[i].face = turn(w.toys[i].face, std.f64.atan2(y - w.toys[i].y, x - w.toys[i].x), rate)
+}
+
+/// Steer with a little weight, and let wind and suction have their say.
+priv fn drift(mut w: World, i: u64, ax: f64, ay: f64, dt: f64) {
+    let pace = KINDS[i].pace * (if has(w.k, SOCKS) { 1.35 } else { 1.0 }) * (if sewn(w.k, i, M_BOLT) { 1.25 } else { 1.0 })
+    let held = w.toys[i].anchored == 1 || sewn(w.k, i, M_ANCHOR)
+    let ease = lower(1.0, dt * 9.0)
+    w.toys[i].vx = mix(w.toys[i].vx, ax * pace, ease)
+    w.toys[i].vy = mix(w.toys[i].vy, ay * pace, ease)
+    let push = if held { 0.0 } else { -w.gust * 1.5 + w.suck * 1.7 }
+    let mass = KINDS[i].r / 0.6
+    w.toys[i].x += (w.toys[i].vx + push / mass) * dt
+    w.toys[i].y += w.toys[i].vy * dt
+    if w.suck > 0.0 && !held { w.toys[i].y += (5.5 - w.toys[i].y) * 0.12 * w.suck * dt }
+    w.toys[i].speed = mag(w.toys[i].vx, w.toys[i].vy)
+}
+
+/// Walk back to the line and look at the dark.
+pub fn muster(mut w: World, i: u64, dt: f64) {
+    let hx: f64 = if w.k.slot[i] < 9 { post_x(w.k.slot[i]) } else { w.toys[i].x }
+    let hy: f64 = if w.k.slot[i] < 9 { post_y(w.k.slot[i]) } else { w.toys[i].y }
+    let dx = hx - w.toys[i].x
+    let dy = hy - w.toys[i].y
+    let d = mag(dx, dy)
+    if d > 0.25 {
+        let go = lower(1.0, d) / d
+        drift(mut w, i, dx * go, dy * go, dt)
+        if d > 0.8 { face_to(mut w, i, hx, hy, 6.0 * dt) } else { face_to(mut w, i, w.toys[i].x + 5.0, w.toys[i].y, 5.0 * dt) }
+    } else {
+        drift(mut w, i, 0.0, 0.0, dt)
+        face_to(mut w, i, w.toys[i].x + 5.0, w.toys[i].y, 5.0 * dt)
+    }
+    w.toys[i].act = 0.0
+    if w.toys[i].state == 1 { w.toys[i].state = 0 }
+}
+
+/// Merry-go-round: linked toys whirl about the middle of their loop.
+priv fn whirl(mut w: World, i: u64, dt: f64) {
+    let t = w.toys[i]
+    let a = std.f64.atan2(t.y - t.ly, t.x - t.lx)
+    let r = bound(mag(t.x - t.lx, t.y - t.ly), 1.0, if has(w.k, HOOP) { 4.2 } else { 3.2 })
+    let next = a + dt * 5.2
+    let tx = t.lx + next.cos() * r
+    let ty = t.ly + next.sin() * r
+    w.toys[i].x = mix(t.x, tx, lower(1.0, dt * 14.0))
+    w.toys[i].y = mix(t.y, ty, lower(1.0, dt * 14.0))
+    w.toys[i].face += dt * 14.0
+    if w.toys[i].face > PI { w.toys[i].face -= 2.0 * PI }
+    w.toys[i].speed = 4.0
+    w.toys[i].timer -= dt
+    if w.toys[i].timer <= 0.0 {
+        w.toys[i].timer = 0.22
+        let harm = harm_now(w, i) * (if has(w.k, HOOP) { 1.1 } else { 0.75 })
+        for f in 0..FOES {
+            if w.foes[f].on == 1 && w.foes[f].state != 6 && mag(w.foes[f].x - t.x, w.foes[f].y - t.y) < 1.2 + w.foes[f].r {
+                hurt_foe(mut w, f, harm, i)
+                shove(mut w, f, w.foes[f].x - t.lx, w.foes[f].y - t.ly, 6.0)
+            }
+        }
+    }
+    w.toys[i].t -= dt * 2.0
+    if w.toys[i].t <= 0.0 {
+        w.toys[i].state = 0
+        w.toys[i].t = 0.0
+        w.toys[i].timer = 0.0
+    }
+}
+
+/// Beans in the air.
+priv fn leap(mut w: World, i: u64, dt: f64) {
+    let t = w.toys[i]
+    w.toys[i].act += dt / 0.55
+    let u = bound(w.toys[i].act, 0.0, 1.0)
+    w.toys[i].z = (u * PI).sin() * 2.2
+    w.toys[i].x += (t.lx - t.x) * lower(1.0, dt * 6.0)
+    w.toys[i].y += (t.ly - t.y) * lower(1.0, dt * 6.0)
+    if u >= 1.0 {
+        w.toys[i].z = 0.0
+        w.toys[i].act = 0.0
+        w.toys[i].state = 0
+        w.toys[i].cool = KINDS[i].period * 0.6
+        let wide: f64 = if i == BEANS && temper_is(w.k, BEANS, 1) { 2.4 } else { 1.6 }
+        say(mut w, EV_STOMP, t.lx, t.ly, wide, i)
+        area(mut w, i, w.toys[i].x, w.toys[i].y, wide, w.toys[i].ramp)
+        if i == BEANS && temper_is(w.k, BEANS, 2) && t.hits % 2 == 0 && t.target < FOES && w.foes[t.target].on == 1 { w.toys[i].cool = 0.0 }
+    }
+}
+
+priv fn area(mut w: World, i: u64, x: f64, y: f64, r: f64, harm: f64) {
+    for f in 0..FOES {
+        if w.foes[f].on == 1 && w.foes[f].state != 6 && mag(w.foes[f].x - x, w.foes[f].y - y) < r + w.foes[f].r {
+            connect(mut w, i, f, harm)
+        }
+    }
+}
+
+/// Strike in the manner of `style`, which is a toy: its own, or a patch's.
+pub fn swing_as(mut w: World, i: u64, style: u64, f: u64, harm: f64) {
+    let t = w.toys[i]
+    let e = w.foes[f]
+    if style == CORDUROY {
+        fire(mut w, 1, t.x, t.y, f, harm * (if temper_is(w.k, CORDUROY, 2) { 1.35 } else { 1.0 }), i)
+        if temper_is(w.k, CORDUROY, 1) {
+            let more: u64 = 0
+            for o in 0..FOES {
+                if more < 2 && o != f && w.foes[o].on == 1 && w.foes[o].state != 6 && mag(w.foes[o].x - t.x, w.foes[o].y - t.y) < 8.0 {
+                    fire(mut w, 1, t.x, t.y, o, harm * 0.6, i)
+                    more += 1
+                }
+            }
+        }
+    } else if style == GERALD {
+        fire(mut w, 2, t.x, t.y, f, harm, i)
+        if temper_is(w.k, GERALD, 2) {
+            for o in 0..FOES {
+                if w.foes[o].on == 1 && w.foes[o].state != 6 && mag(w.foes[o].x - t.x, w.foes[o].y - t.y) < 2.4 {
+                    connect(mut w, i, o, harm * 0.7)
+                    shove(mut w, o, w.foes[o].x - t.x, w.foes[o].y - t.y, 7.0)
+                }
+            }
+        }
+    } else if style == FLIP {
+        fire(mut w, 3, t.x, t.y, f, harm, i)
+        if temper_is(w.k, FLIP, 2) && i == FLIP && t.hits % 3 == 2 {
+            // Belly slide: straight through and out the other side.
+            let d = upper(0.1, mag(e.x - t.x, e.y - t.y))
+            w.toys[i].vx = (e.x - t.x) / d * 11.0
+            w.toys[i].vy = (e.y - t.y) / d * 11.0
+            for o in 0..FOES {
+                if w.foes[o].on == 1 && w.foes[o].state != 6 && mag(w.foes[o].x - t.x, w.foes[o].y - t.y) < 3.5 { connect(mut w, i, o, harm * 0.8) }
+            }
+        }
+    } else if style == FLUTTERBY {
+        fire(mut w, 9, t.x, t.y, f, harm, i)
+        connect(mut w, i, f, harm)
+        fluff_to_worst(mut w, t.x, t.y, mend_power(w.k) * (if temper_is(w.k, FLUTTERBY, 2) { 0.7 } else { 0.35 }), i)
+    } else if style == NELL {
+        say(mut w, EV_STOMP, e.x, e.y, 1.9, i)
+        area(mut w, i, e.x, e.y, 1.7, harm)
+        if temper_is(w.k, NELL, 2) {
+            for o in 0..TOYS {
+                if ready(w, o) && mag(w.toys[o].x - t.x, w.toys[o].y - t.y) < 3.0 { let _ = mend(mut w, o, mend_power(w.k) * 0.3, false) }
+            }
+        }
+    } else if style == OCTAVIA {
+        let arms: u64 = if temper_is(w.k, OCTAVIA, 1) { 8 } else { 3 }
+        let used: u64 = 0
+        for o in 0..FOES {
+            if used < arms && w.foes[o].on == 1 && w.foes[o].state != 6 && mag(w.foes[o].x - t.x, w.foes[o].y - t.y) < reach_of(w, i) + w.foes[o].r + 0.4 {
+                connect(mut w, i, o, harm)
+                if temper_is(w.k, OCTAVIA, 2) { w.foes[o].slow = upper(w.foes[o].slow, 2.0) }
+                used += 1
+            }
+        }
+    } else if style == CINDER {
+        let wide: f64 = if temper_is(w.k, CINDER, 1) { 1.9 } else { 1.2 }
+        let d = upper(0.1, mag(e.x - t.x, e.y - t.y))
+        let ux = (e.x - t.x) / d
+        let uy = (e.y - t.y) / d
+        say(mut w, EV_SHOOT, t.x, t.y, 8.0, i)
+        for o in 0..FOES {
+            if w.foes[o].on == 0 || w.foes[o].state == 6 { continue }
+            let along = (w.foes[o].x - t.x) * ux + (w.foes[o].y - t.y) * uy
+            let side = ((w.foes[o].x - t.x) * uy - (w.foes[o].y - t.y) * ux).abs()
+            if along > 0.0 && along < reach_of(w, i) + 0.8 && side < wide * (0.4 + along * 0.3) { connect(mut w, i, o, harm) }
+        }
+    } else if style == BEANS {
+        if i == BEANS {
+            w.toys[i].state = 4
+            w.toys[i].act = 0.0
+            w.toys[i].lx = e.x
+            w.toys[i].ly = e.y
+            w.toys[i].ramp = harm
+        } else {
+            say(mut w, EV_STOMP, e.x, e.y, 1.3, i)
+            area(mut w, i, e.x, e.y, 1.3, harm)
+        }
+    } else if style == KNIT && i == KNIT && temper_is(w.k, KNIT, 1) {
+        // Bites everyone. Yes, everyone.
+        area(mut w, i, t.x, t.y, 1.7, harm)
+    } else if style == DUCHESS && temper_is(w.k, DUCHESS, 2) && w.foes[f].hp > w.foes[f].max * 0.95 {
+        connect(mut w, i, f, harm * 3.5)
+    } else if style == LEFTY && temper_is(w.k, LEFTY, 2) {
+        connect(mut w, i, f, harm)
+        if w.foes[f].on == 1 { connect(mut w, i, f, harm) }
+    } else {
+        connect(mut w, i, f, harm)
+        if i == KNIT && temper_is(w.k, KNIT, 2) { w.toys[i].ramp = lower(2.0, w.toys[i].ramp + 0.12) }
+        if i == REGINALD && temper_is(w.k, REGINALD, 1) && t.hits % 4 == 0 && w.foes[f].on == 1 && w.foes[f].kind < 16 {
+            w.foes[f].down = 0.9
+            say(mut w, EV_TRIP, e.x, e.y, 0.0, f)
+        }
+    }
+}
+
+/// One strike lands. Every borrowed power that acts on a hit happens here.
+pub fn connect(mut w: World, i: u64, f: u64, harm: f64) {
+    if w.foes[f].on == 0 || w.foes[f].state == 6 { return }
+    let d = harm
+    let t = w.toys[i]
+    let crit = 0.25 * power(w, i, DUCHESS)
+    if crit > 0.0 && chance(mut w) < crit {
+        d *= 2.5
+        say(mut w, EV_ZAP, w.foes[f].x, w.foes[f].y, 0.0, 200)
+    }
+    if flies(w.foes[f].kind) && power(w, i, GERALD) > 0.0 { d *= 1.25 }
+    let cold = power(w, i, FLIP)
+    if cold > 0.0 {
+        w.foes[f].slow = upper(w.foes[f].slow, 1.6 * cold)
+        if temper_is(w.k, FLIP, 1) && chance(mut w) < 0.18 && w.foes[f].kind < 16 { w.foes[f].root = 1.6 }
+    }
+    let grab = power(w, i, OCTAVIA)
+    if grab > 0.0 && w.foes[f].kind < 16 && chance(mut w) < 0.2 * grab { w.foes[f].root = upper(w.foes[f].root, 1.4) }
+    let hot = power(w, i, CINDER)
+    if hot > 0.0 { w.foes[f].burn = upper(w.foes[f].burn, 3.0 * hot) }
+    if power(w, i, BEANS) > 0.0 { shove(mut w, f, w.foes[f].x - t.x, w.foes[f].y - t.y, 2.8 * power(w, i, BEANS)) }
+    let fed = 0.15 * power(w, i, KNIT)
+    if fed > 0.0 { w.toys[i].hp = lower(w.toys[i].max, w.toys[i].hp + d * fed) }
+    let stomp = power(w, i, NELL)
+    if stomp > 0.0 && i != NELL && t.hits % 4 == 3 {
+        say(mut w, EV_STOMP, w.foes[f].x, w.foes[f].y, 1.5, i)
+        for o in 0..FOES {
+            if o != f && w.foes[o].on == 1 && mag(w.foes[o].x - w.foes[f].x, w.foes[o].y - w.foes[f].y) < 1.6 { hurt_foe(mut w, o, d * 0.8 * stomp, i) }
+        }
+    }
+    hurt_foe(mut w, f, d, i)
+}
+
+/// Things a toy does without being asked.
+priv fn passives(mut w: World, i: u64, dt: f64) {
+    if w.phase != 1 { return }
+    let wool = power(w, i, BARBARA)
+    if wool > 0.0 { w.toys[i].hp = lower(w.toys[i].max, w.toys[i].hp + w.toys[i].max * 0.02 * wool * dt) }
+    if has(w.k, DARN) && w.toys[i].flash <= 0.0 && w.toys[i].wet <= 0.0 {
+        w.toys[i].hp = lower(w.toys[i].max, w.toys[i].hp + w.toys[i].max * 0.012 * dt)
+    }
+    w.toys[i].fling -= dt
+    if w.toys[i].fling <= 0.0 {
+        w.toys[i].fling = 1.6
+        let shots = power(w, i, CORDUROY)
+        if shots > 0.0 && i != CORDUROY && w.stage == 0 {
+            let f = nearest_foe(w, w.toys[i].x, w.toys[i].y, 7.5)
+            if f != NONE { fire(mut w, 2, w.toys[i].x, w.toys[i].y, f, strike(w.k, i) * 0.6 * shots, i) }
+        }
+    }
+    w.toys[i].aura -= dt
+    if w.toys[i].aura > 0.0 { return }
+    w.toys[i].aura = 3.0
+    if i == BARBARA {
+        fluff_to_worst(mut w, w.toys[i].x, w.toys[i].y, mend_power(w.k) * 0.5, i)
+        if temper_is(w.k, BARBARA, 2) {
+            for o in 0..TOYS {
+                if ready(w, o) && mag(w.toys[o].x - w.toys[i].x, w.toys[o].y - w.toys[i].y) < 4.0 {
+                    w.toys[o].shield = upper(w.toys[o].shield, w.toys[o].max * 0.12)
+                    w.toys[o].shield_t = 3.2
+                }
+            }
+        }
+    }
+    if i == PINCUSHION && temper_is(w.k, PINCUSHION, 1) && w.stage == 0 {
+        let shots: u64 = 0
+        for f in 0..FOES {
+            if shots < 5 && w.foes[f].on == 1 && w.foes[f].state != 6 && mag(w.foes[f].x - w.toys[i].x, w.foes[f].y - w.toys[i].y) < 5.0 {
+                fire(mut w, 5, w.toys[i].x, w.toys[i].y, f, harm_now(w, i) * 1.1, i)
+                shots += 1
+            }
+        }
+    }
+    if i == PINCUSHION && temper_is(w.k, PINCUSHION, 2) {
+        for o in 0..TOYS {
+            if o != i && ready(w, o) && mag(w.toys[o].x - w.toys[i].x, w.toys[o].y - w.toys[i].y) < 3.2 { w.toys[o].lent |= 1u64 << PINCUSHION }
+        }
+    }
+    if i == CINDER && temper_is(w.k, CINDER, 2) {
+        for o in 0..TOYS {
+            if ready(w, o) && mag(w.toys[o].x - w.toys[i].x, w.toys[o].y - w.toys[i].y) < 4.5 {
+                w.toys[o].wet = 0.0
+                w.toys[o].hp = lower(w.toys[o].max, w.toys[o].hp + w.toys[o].max * 0.05)
+            }
+        }
+    }
+    if i == FLUTTERBY && temper_is(w.k, FLUTTERBY, 1) {
+        for o in 0..TOYS {
+            if ready(w, o) { w.toys[o].haste = upper(w.toys[o].haste, 1.5) }
+        }
+    }
+}
+
+pub fn nearest_foe(w: World, x: f64, y: f64, within: f64) -> u64 {
+    let best: u64 = NONE
+    let near = within
+    for f in 0..FOES {
+        if w.foes[f].on == 0 || w.foes[f].state == 6 { continue }
+        let d = mag(w.foes[f].x - x, w.foes[f].y - y)
+        if d < near {
+            near = d
+            best = f
+        }
+    }
+    best
+}

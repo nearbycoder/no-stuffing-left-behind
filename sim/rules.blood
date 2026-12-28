@@ -1,0 +1,240 @@
+namespace sim
+
+// Prices, purchases and every number that a patch can move. These functions
+// only read the Keep, so the shop can quote "before and after" by asking the
+// same question of a copy with the patch already sewn on.
+
+pub fn has(k: Keep, id: u64) -> bool { k.patch[id] > 0 }
+pub fn rank(k: Keep, id: u64) -> f64 { k.patch[id].to_f64() }
+
+/// The four patterns are ten patches each, starting at 50.
+pub const PATTERN_AT: u64 = 50
+pub const HEIRLOOM_AT: u64 = 90
+pub fn pattern_of(id: u64) -> u64 { if id >= PATTERN_AT && id < HEIRLOOM_AT { (id - PATTERN_AT) / 10 + 1 } else { 0 } }
+pub fn follows(k: Keep, p: u64) -> bool { p == 0 || k.pattern == p || k.pattern2 == p }
+
+pub fn price(k: Keep, id: u64) -> f64 {
+    let p = BOOK[id]
+    if p.max == 1 { return p.cost }
+    let growth: f64 = if id == WAX { 1.62 } else { RANK_GROWS }
+    (p.cost * std.f64.pow(growth, rank(k, id))).floor()
+}
+
+/// The other half of an either/or pair, or NONE.
+pub fn rival(id: u64) -> u64 { BOOK[id].fork }
+/// Either half of a pair counts when something else is sewn to it.
+pub fn got(k: Keep, id: u64) -> bool { has(k, id) || (rival(id) < PATCHES && has(k, rival(id))) }
+
+/// Sewn to something already owned, and late enough in the autumn.
+pub fn offered(k: Keep, id: u64) -> bool {
+    let p = BOOK[id]
+    if k.mode != 4 && k.best < p.night { return false }
+    if p.need < PATCHES && !got(k, p.need) { return false }
+    k.patch[id] < p.max
+}
+
+pub fn purse(k: Keep, coin: u64) -> f64 {
+    match coin {
+        0 => k.fluff,
+        1 => k.buttons.to_f64(),
+        _ => k.floss.to_f64(),
+    }
+}
+
+/// 0 yes, 1 not offered yet, 2 another pattern, 3 can't afford it, 4 its
+/// other half is on, so swapping is free.
+pub fn refusal(k: Keep, id: u64) -> u64 {
+    if id >= PATCHES { return 1 }
+    if rival(id) < PATCHES && has(k, rival(id)) { return 4 }
+    if !offered(k, id) { return 1 }
+    let p = pattern_of(id)
+    if p > 0 && !follows(k, p) {
+        if k.pattern != 0 && !(has(k, H_TWO) && k.pattern2 == 0) { return 2 }
+    }
+    if price(k, id) > purse(k, BOOK[id].coin) { return 3 }
+    0
+}
+
+/// The patch the card on the workbox offers. It's advice, so it has to be good
+/// advice: cheap things first, but another pair of paws in the line is worth
+/// saving for, and so is the pattern this run has chosen.
+pub fn suggest(k: Keep) -> u64 {
+    let best: u64 = NONE
+    let low: f64 = 1.0e300
+    for id in 0..H_HANDS {
+        let r = refusal(k, id)
+        let p = pattern_of(id)
+        let open: bool = (r == 0 || r == 3) && (p == 0 || k.pattern != 0)
+        if open {
+            let weight: f64 = if id >= ROOM1 && id <= ROOM4 { 0.3 } else if p > 0 { 0.5 } else if id == FIRM || id == CLAWS { 0.8 } else { 1.0 }
+            let v: f64 = price(k, id) * weight
+            if v < low { low = v; best = id }
+        }
+    }
+    best
+}
+
+/// The heirloom Wash Day puts forward: the ones that help every run come first.
+pub fn keepsake(k: Keep) -> u64 {
+    for step in 0..12 {
+        let id: u64 = match step {
+            0 => H_HANDS,
+            1 => H_CEDAR,
+            2 => H_TREE,
+            3 => H_EVE,
+            4 => H_THREAD,
+            5 => H_TWO,
+            6 => H_THIMBLE,
+            7 => H_NAMES,
+            8 => H_BUTTONS,
+            9 => H_GOLD,
+            10 => H_MUSCLE,
+            _ => H_SCISS,
+        }
+        let r = refusal(k, id)
+        if r == 0 || r == 3 { return id }
+    }
+    NONE
+}
+
+pub fn spend(mut k: Keep, coin: u64, cost: f64) {
+    if coin == 0 { k.fluff -= cost }
+    else if coin == 1 { k.buttons -= cost.to_u64() }
+    else { k.floss -= cost.to_u64() }
+}
+
+pub fn sew(mut k: Keep, id: u64) -> bool {
+    if refusal(k, id) != 0 { return false }
+    let cost = price(k, id)
+    let coin = BOOK[id].coin
+    spend(mut k, coin, cost)
+    let p = pattern_of(id)
+    if p > 0 && !follows(k, p) {
+        if k.pattern == 0 { k.pattern = p } else { k.pattern2 = p }
+    }
+    k.patch[id] += 1
+    if id == H_HANDS { old_paws(mut k) }
+    true
+}
+
+/// Turn an either/or patch over. Costs nothing, as often as you like.
+pub fn turn_over(mut k: Keep, id: u64) -> bool {
+    if refusal(k, id) != 4 { return false }
+    k.patch[rival(id)] = 0
+    k.patch[id] = 1
+    true
+}
+
+pub fn old_paws(mut k: Keep) {
+    if !has(k, H_HANDS) { return }
+    for id in [SHARP, SPOOL, CHAINS, DOUBLE] {
+        if !got(k, id) { k.patch[id] = 1 }
+    }
+}
+
+/// Unpick both patterns. Good Scissors waste nothing.
+pub fn unpick(mut k: Keep) -> bool {
+    if k.pattern == 0 { return false }
+    let back: f64 = if has(k, H_SCISS) { 1.0 } else { 0.7 }
+    for id in PATTERN_AT..HEIRLOOM_AT {
+        if k.patch[id] > 0 {
+            k.fluff += (BOOK[id].cost * back).floor()
+            k.patch[id] = 0
+        }
+    }
+    k.pattern = 0
+    k.pattern2 = 0
+    for i in 0..TOYS { k.graft2[i] = NONE }
+    true
+}
+
+pub fn mend_power(k: Keep) -> f64 { 24.0 * std.f64.pow(1.22, rank(k, SHARP)) }
+
+pub fn spool_cap(k: Keep) -> f64 {
+    let s: f64 = 14.0
+    if has(k, SPOOL) { s *= 1.4 }
+    if has(k, L_LONG) { s *= 1.6 }
+    if has(k, H_THREAD) { s *= 1.35 }
+    if k.mode == 3 && k.dream == 1 { s *= 0.5 }
+    s
+}
+
+pub fn spool_rate(k: Keep) -> f64 {
+    let s: f64 = 2.5
+    if has(k, QUICK) { s *= 1.5 }
+    if has(k, L_LONG) { s *= 1.3 }
+    if has(k, H_THREAD) { s *= 1.25 }
+    if k.assist > 0 { s *= 1.3 }
+    s
+}
+
+pub fn link_strength(k: Keep) -> f64 {
+    let s: f64 = 70.0 * std.f64.pow(1.25, rank(k, WAX)) * std.f64.pow(1.06, k.night.to_f64())
+    if k.mode == 3 && k.dream == 8 { s * 0.5 } else { s }
+}
+
+pub fn link_life(k: Keep) -> f64 {
+    if has(k, L_NEVER) { return 9999.0 }
+    if has(k, KNOT) { 14.0 } else { 8.0 }
+}
+
+pub fn threads_most(k: Keep) -> u64 {
+    if has(k, TRIPLE) { 3 } else if has(k, DOUBLE) { 2 } else { 1 }
+}
+
+pub fn wires_most(k: Keep) -> u64 { if has(k, T_PIANO) { 4 } else { 2 } }
+
+pub fn team_most(k: Keep) -> u64 {
+    if k.mode == 3 && k.dream == 6 { return 3 }
+    let n: u64 = 3
+    for id in [ROOM1, ROOM2, ROOM3, ROOM4, H_TREE] {
+        if has(k, id) { n += 1 }
+    }
+    if n > 8 { 8 } else { n }
+}
+
+pub fn mouse_rest(k: Keep) -> f64 { if !has(k, MOUSE1) { 0.0 } else if has(k, BOOTS) { 2.2 } else { 4.4 } }
+pub fn treadle_rest(k: Keep) -> f64 { if !has(k, TREADLE) { 0.0 } else if has(k, PEDAL) { 7.0 } else { 12.0 } }
+
+pub fn thrift(k: Keep) -> f64 {
+    let m: f64 = 1.0
+    if has(k, COLLECT) { m *= 1.5 }
+    if has(k, H_CEDAR) { m *= 1.5 }
+    m
+}
+
+pub fn ripe_window(k: Keep) -> f64 { (if has(k, TIMELY) { 0.6 } else { 0.4 }) + k.assist.to_f64() * 0.2 }
+pub fn draw_pace(k: Keep) -> f64 {
+    if k.mode == 3 && k.dream == 5 { return 1.0 }
+    if has(k, PAWS) { 0.16 } else { 0.3 }
+}
+pub fn chain_gain(k: Keep) -> f64 { if has(k, CHAINS) { 0.22 } else { 0.10 } }
+pub fn away_rate(k: Keep) -> f64 { if has(k, SHIFT) { 0.5 } else { 0.25 } }
+
+/// How far past full a toy can be stuffed, as a share of its maximum.
+pub fn over_cap(k: Keep) -> f64 {
+    if has(k, O_TOO) { 1.5 } else if has(k, O_SECOND) { 0.6 } else if has(k, TUCK) { 0.25 } else { 0.0 }
+}
+
+pub fn quote(k: Keep, stat: u64) -> f64 {
+    match stat {
+        0 => mend_power(k),
+        1 => spool_cap(k),
+        2 => spool_rate(k),
+        3 => link_strength(k),
+        4 => link_life(k),
+        5 => team_stuffing(k),
+        6 => team_bite(k),
+        7 => threads_most(k).to_f64(),
+        8 => mouse_rest(k),
+        9 => treadle_rest(k),
+        10 => thrift(k),
+        11 => team_most(k).to_f64(),
+        12 => ripe_window(k),
+        13 => draw_pace(k),
+        14 => away_rate(k),
+        15 => chain_gain(k),
+        17 => over_cap(k),
+        _ => 0.0,
+    }
+}

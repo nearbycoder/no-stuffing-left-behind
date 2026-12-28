@@ -1,0 +1,345 @@
+namespace sim
+
+// The quilt: every upgrade is a patch. The line above each constant is its
+// name and description, which tools/bindings.mjs copies to the player's screen.
+
+// Group Needlework | 0 | 22
+/// Sharper Needle | Every mend puts back 22% more stuffing. Can be sharpened again.
+pub const SHARP: u64 = 0
+/// Bigger Spool | Carry 40% more thread.
+pub const SPOOL: u64 = 1
+/// Chain Stitch | Each extra toy on a thread makes the whole mend 12% stronger.
+pub const CHAINS: u64 = 2
+/// Waxed Thread | Links take 25% more punishment before they snap. Can be waxed again.
+pub const WAX: u64 = 3
+/// A Stitch in Time | Pull tight just before a heavy blow lands and it is blocked outright. The moment lasts 50% longer and the thread is returned.
+pub const TIMELY: u64 = 4
+/// Double Thread | Keep two threads tight at once.
+pub const DOUBLE: u64 = 5
+/// Quick Paws | The spool winds back 50% faster.
+pub const QUICK: u64 = 6
+/// Tuck It In | Mending a full toy packs in up to 25% extra stuffing.
+pub const TUCK: u64 = 7
+/// Lead by Example | The first toy on the thread lends its power 50% more strongly.
+pub const LEAD: u64 = 8
+/// Smelling Salts | Flopped toys sit up with 65% of their stuffing, and swinging.
+pub const SALTS: u64 = 9
+/// Pull Through | Pulling tight hauls the linked toys together and bowls over anything near the thread.
+pub const THROUGH: u64 = 10
+/// Steady Paws | Time slows further while you draw.
+pub const PAWS: u64 = 11
+/// Proper Knots | Links last six seconds longer.
+pub const KNOT: u64 = 12
+/// Saves Nine | A Stitch in Time mends every toy on the floor for half.
+pub const NINE: u64 = 13
+/// Bell Tent | Triangles shield 60% more, and shelter every toy standing inside.
+pub const TENT: u64 = 14
+/// Embroidery Hoop | Loops spin the toys for longer, wider and harder.
+pub const HOOP: u64 = 15
+/// Catherine Wheel | Bows and stars go off twice.
+pub const WHEEL: u64 = 16
+/// Drawstring | Anything caught inside a closed shape is held two seconds longer and hurt twice as much.
+pub const DRAW: u64 = 17
+/// Backstitch | Go back over a toy to mend it twice in one thread.
+pub const BACKST: u64 = 18
+/// French Knots | A snapped thread leaves knots that go off like firecrackers.
+pub const FRENCH: u64 = 19
+/// Triple Thread | Keep three threads tight at once.
+pub const TRIPLE: u64 = 20
+/// Golden Eye | A Stitch in Time knocks the attacker flat.
+pub const GOLDEYE: u64 = 21
+
+// Group Workshop | 22 | 16
+/// Bobbin the Apprentice | A small mouse with a small needle mends whoever is worst off.
+pub const MOUSE1: u64 = 22
+/// Mouse Boots | Mice run and sew twice as fast.
+pub const BOOTS: u64 = 23
+/// Pip and Purl | Two more mice join the sewing circle.
+pub const MOUSE2: u64 = 24
+/// Mice Learn to Link | Mice tie each patient to the nearest toy.
+pub const MICELINK: u64 = 25
+/// Learn to Darn | Toys mend themselves slowly when nothing is chewing on them.
+pub const DARN: u64 = 26
+/// The Treadle Machine | Runs your last thread again, by itself, every twelve seconds.
+pub const TREADLE: u64 = 27
+/// Oiled Pedal | The treadle runs every seven seconds.
+pub const PEDAL: u64 = 28
+/// Pattern Cards | The treadle can sew shapes, not just mends.
+pub const CARD: u64 = 29
+/// Fluff Collector | Sweep up 50% more stuffing from everything.
+pub const COLLECT: u64 = 30
+/// Button Tin | Every night won turns up one more button.
+pub const TIN: u64 = 31
+/// Tea Between Waves | The whole army is topped up by 25% before each wave.
+pub const KETTLE: u64 = 32
+/// Brighter Lantern | The fort lantern scorches anything that comes close.
+pub const LANTERN: u64 = 33
+/// Bunting | Linked toys fight 20% faster. Flags go up along the thread.
+pub const BUNTING: u64 = 34
+/// The Night Shift | The army earns twice as much while you are away.
+pub const SHIFT: u64 = 35
+/// Weather Eye | Heavy blows are signalled half a second sooner.
+pub const EYE: u64 = 36
+/// Mice Fetch the Fallen | Mice sit flopped toys back up.
+pub const FETCH: u64 = 37
+
+// Group The Army | 38 | 12
+/// Firmer Stuffing | Every toy holds 22% more stuffing. Can be firmed again.
+pub const FIRM: u64 = 38
+/// Pointier Bits | Every toy hits 22% harder. Can be sharpened again.
+pub const CLAWS: u64 = 39
+/// Budge Up | A fourth toy can join the line.
+pub const ROOM1: u64 = 40
+/// Room for One More | A fifth toy can join the line.
+pub const ROOM2: u64 = 41
+/// Squeeze In | A sixth toy can join the line.
+pub const ROOM3: u64 = 42
+/// Everybody on the Bed | A seventh toy can join the line.
+pub const ROOM4: u64 = 43
+/// Drill Practice | Rows matter: the front takes 15% less, the middle hits 15% harder, the back reaches 25% further.
+pub const DRILL: u64 = 44
+/// Buddy System | Toys standing shoulder to shoulder hit 20% harder.
+pub const BUDDY: u64 = 45
+/// Warm Socks | Toys move 35% faster and strike 12% faster.
+pub const SOCKS: u64 = 46
+/// Stiff Upper Lip | A toy that should flop fights on for three seconds first.
+pub const GRIT: u64 = 47
+/// Passing Parade | Formations and rows count double.
+pub const PARADE: u64 = 48
+/// Cotton Bombs | Every sixth strike lobs a cotton bomb.
+pub const COTTON: u64 = 49
+
+// Group Lifeline | 50 | 10
+/// One for All | Every toy on a thread adds 10% to the damage of everyone on it.
+pub const L_ALL: u64 = 50
+/// All for One | Mending that would be wasted flows to whoever on the thread needs it most.
+pub const L_ONE: u64 = 51
+/// Rope Team | The thread itself soaks up 35% of every blow.
+pub const L_ROPE: u64 = 52
+/// Heartbeat | Tight threads beat every two seconds, mending everyone on them.
+pub const L_PULSE: u64 = 53
+/// Long Arm of the Seam | Carry 60% more thread.
+pub const L_LONG: u64 = 54
+/// Heart Line | When a linked toy would flop, the thread snaps instead.
+pub const L_HEART: u64 = 55
+/// Choir | The last toy on the thread lends its power too.
+pub const L_CHOIR: u64 = 56
+/// Second Heartbeat | Each beat stings everything touching the thread.
+pub const L_ZAP: u64 = 57
+/// Never Let Go | Links never wear off. Only force can break them.
+pub const L_NEVER: u64 = 58
+/// Everyone | Thread the whole army at once and nobody can be hurt for three seconds.
+pub const L_EVERY: u64 = 59
+
+// Group Overstuffed | 60 | 10
+/// Second Helping | Toys can be packed with up to 60% extra stuffing.
+pub const O_SECOND: u64 = 60
+/// Bursting at the Seams | A toy packed full goes off, flinging stuffing at everything nearby.
+pub const O_BURST: u64 = 61
+/// Big and Round | Overstuffed toys swell up and hit 25% harder.
+pub const O_ROUND: u64 = 62
+/// Bouncy | Overstuffed toys knock back whatever touches them.
+pub const O_BOUNCE: u64 = 63
+/// Extra Filling | Mends are 40% stronger on toys that are already full.
+pub const O_EXTRA: u64 = 64
+/// Fluff Cloud | Bursts leave drifting fluff that mends whoever it lands on.
+pub const O_CLOUD: u64 = 65
+/// Chain Reaction | A burst packs stuffing into every toy close by.
+pub const O_CHAIN: u64 = 66
+/// Popcorn | Bursts throw six cotton shots.
+pub const O_POP: u64 = 67
+/// Cushioned | Extra stuffing soaks up 60% more.
+pub const O_CUSHION: u64 = 68
+/// Too Much | Toys hold 150% extra, and burst two and a half times as hard.
+pub const O_TOO: u64 = 69
+
+// Group Tripwire | 70 | 10
+/// Cheese Wire | A tight thread cuts anything that crosses it.
+pub const T_WIRE: u64 = 70
+/// Twang | Pulling tight sends a shock down the whole line.
+pub const T_TWANG: u64 = 71
+/// Piano Wire | Tripwires last twice as long, and you can keep two more.
+pub const T_PIANO: u64 = 72
+/// Hook and Eye | Anything that crosses a thread is snagged and slowed.
+pub const T_BARB: u64 = 73
+/// Guy Ropes | Toys tied to furniture take 35% less damage.
+pub const T_GUY: u64 = 74
+/// Elastic | A thread that snaps gives back every blow it soaked up.
+pub const T_ELASTIC: u64 = 75
+/// Wool Static | Sparks jump between enemies caught on the same thread.
+pub const T_STATIC: u64 = 76
+/// The Loom | Tight threads twang again by themselves every three seconds.
+pub const T_LOOM: u64 = 77
+/// Snare Drum | Tripped enemies stay down longer and take 60% more.
+pub const T_SNARE: u64 = 78
+/// Cat's Cradle | Where two threads cross, everything nearby is shredded.
+pub const T_CRADLE: u64 = 79
+
+// Group Patchwork | 80 | 10
+/// Spare Fabric | Patches cost nothing, every toy can wear two, and each makes its wearer 12% stronger.
+pub const P_SPARE: u64 = 80
+/// Appliqué | Every tear you close makes that toy 5% tougher and stronger for the night.
+pub const P_APPLI: u64 = 81
+/// Harlequin | Each different power on a thread adds 10% to everyone on it.
+pub const P_HARLE: u64 = 82
+/// Borrowed Claws | Patched toys also strike the way their donor does.
+pub const P_CLAWS: u64 = 83
+/// Quilting Bee | The quilt fills 70% faster.
+pub const P_BEE: u64 = 84
+/// Crazy Quilt | A thread shares the powers of its first three toys.
+pub const P_CRAZY: u64 = 85
+/// Offcuts | A flopped toy leaves a scrap that fights on for eight seconds.
+pub const P_OFF: u64 = 86
+/// The Big Softy Learns | The quilted creature lasts six seconds longer and uses every power inside it.
+pub const P_LEARN: u64 = 87
+/// Matching Set | Patched powers work 50% more strongly.
+pub const P_MATCH: u64 = 88
+/// One Big Family | When the quilt comes apart, every toy comes out full.
+pub const P_ENCORE: u64 = 89
+
+// Group Heirlooms | 90 | 12
+/// Old Paws | Start each run with Sharper Needle, Bigger Spool, Chain Stitch and Double Thread.
+pub const H_HANDS: u64 = 90
+/// The Good Thimble | Tapping a toy costs no thread and mends half as much again.
+pub const H_THIMBLE: u64 = 91
+/// Cedar Chips | Everything is worth 50% more stuffing, for good.
+pub const H_CEDAR: u64 = 92
+/// Two Patterns | Follow two patterns at once.
+pub const H_TWO: u64 = 93
+/// Grandmother's Buttons | Find half as many buttons again.
+pub const H_BUTTONS: u64 = 94
+/// Heirloom Thread | Carry 35% more thread and wind it back faster, for good.
+pub const H_THREAD: u64 = 95
+/// Family Tree | One more toy can always join the line.
+pub const H_TREE: u64 = 96
+/// Muscle Memory | Mice buy more ranks of anything you already own, when it is cheap.
+pub const H_MUSCLE: u64 = 97
+/// Long Evenings | The fort takes twice the punishment and the army starts each night overstuffed.
+pub const H_EVE: u64 = 98
+/// Names on the Labels | A toy grows 1% stronger for every night it has served.
+pub const H_NAMES: u64 = 99
+/// Good Scissors | Unpicking a pattern gives back everything it cost, instead of seven tenths.
+pub const H_SCISS: u64 = 100
+/// The Golden Needle | The first heavy blow of each wave is always stitched in time.
+pub const H_GOLD: u64 = 101
+
+@derive(Copy)
+pub struct Patch {
+    cost: f64 = 0.0
+    // The patch this one is sewn to, or NONE.
+    need: u64 = 999
+    // The night, counted from zero, that must have been reached.
+    night: u64 = 0
+    max: u64 = 1
+    // 0 stuffing, 1 buttons, 2 floss
+    coin: u64 = 0
+    // The number that moves when it is bought, for the before and after.
+    stat: u64 = 255
+    // The other half of an either/or pair. Paid for once, swapped for nothing.
+    fork: u64 = 999
+}
+
+pub const BOOK: [Patch; 102] = [
+    Patch { cost: 12.0, max: 40, stat: 0 },
+    Patch { cost: 30.0, need: 0, stat: 1 },
+    Patch { cost: 45.0, need: 0, fork: 18, stat: 15 },
+    Patch { cost: 60.0, need: 1, night: 1, max: 30, stat: 3 },
+    Patch { cost: 140.0, need: 2, night: 2, stat: 12 },
+    Patch { cost: 220.0, need: 1, night: 3, stat: 7 },
+    Patch { cost: 90.0, need: 1, night: 1, fork: 11, stat: 2 },
+    Patch { cost: 110.0, need: 0, night: 2, fork: 9, stat: 17 },
+    Patch { cost: 160.0, need: 2, night: 3, fork: 10 },
+    Patch { cost: 110.0, need: 0, night: 2, fork: 7 },
+    Patch { cost: 160.0, need: 2, night: 3, fork: 8 },
+    Patch { cost: 90.0, need: 1, night: 1, fork: 6, stat: 13 },
+    Patch { cost: 200.0, need: 3, night: 4, fork: 19, stat: 4 },
+    Patch { cost: 900.0, need: 4, night: 8, fork: 21 },
+    Patch { cost: 600.0, need: 12, night: 7, fork: 17 },
+    Patch { cost: 1100.0, need: 10, night: 9, fork: 16 },
+    Patch { cost: 1100.0, need: 10, night: 9, fork: 15 },
+    Patch { cost: 600.0, need: 12, night: 7, fork: 14 },
+    Patch { cost: 45.0, need: 0, fork: 2 },
+    Patch { cost: 200.0, need: 3, night: 4, fork: 12 },
+    Patch { cost: 5000.0, need: 10, night: 13, stat: 7 },
+    Patch { cost: 900.0, need: 4, night: 8, fork: 13 },
+    Patch { cost: 150.0, night: 2, stat: 8 },
+    Patch { cost: 300.0, need: 22, night: 4, stat: 8 },
+    Patch { cost: 800.0, need: 23, night: 7 },
+    Patch { cost: 2500.0, need: 24, night: 11, fork: 37 },
+    Patch { cost: 350.0, need: 22, night: 3, fork: 32 },
+    Patch { cost: 4000.0, need: 23, night: 12, stat: 9 },
+    Patch { cost: 7000.0, need: 27, night: 14, fork: 29, stat: 9 },
+    Patch { cost: 7000.0, need: 27, night: 14, fork: 28 },
+    Patch { cost: 120.0, night: 1, stat: 10 },
+    Patch { cost: 500.0, need: 30, night: 5 },
+    Patch { cost: 350.0, need: 22, night: 3, fork: 26 },
+    Patch { cost: 700.0, need: 32, night: 6, fork: 34 },
+    Patch { cost: 700.0, need: 32, night: 6, fork: 33 },
+    Patch { cost: 600.0, need: 31, night: 6, stat: 14 },
+    Patch { cost: 900.0, need: 31, night: 7 },
+    Patch { cost: 2500.0, need: 24, night: 11, fork: 25 },
+    Patch { cost: 18.0, max: 40, stat: 5 },
+    Patch { cost: 22.0, max: 40, stat: 6 },
+    Patch { cost: 80.0, need: 38, night: 1, stat: 11 },
+    Patch { cost: 650.0, need: 40, night: 5, stat: 11 },
+    Patch { cost: 4200.0, need: 41, night: 11, stat: 11 },
+    Patch { cost: 30000.0, need: 42, night: 17, stat: 11 },
+    Patch { cost: 240.0, need: 39, night: 3 },
+    Patch { cost: 280.0, need: 39, night: 4, fork: 46 },
+    Patch { cost: 280.0, need: 39, night: 4, fork: 45 },
+    Patch { cost: 1400.0, need: 45, night: 9, fork: 49 },
+    Patch { cost: 2600.0, need: 45, night: 12 },
+    Patch { cost: 1400.0, need: 45, night: 9, fork: 47 },
+    Patch { cost: 200.0, night: 6 },
+    Patch { cost: 400.0, need: 50, night: 6 },
+    Patch { cost: 800.0, need: 50, night: 7 },
+    Patch { cost: 1600.0, need: 51, night: 9 },
+    Patch { cost: 3000.0, need: 52, night: 11 },
+    Patch { cost: 6000.0, need: 53, night: 13 },
+    Patch { cost: 11000.0, need: 54, night: 15 },
+    Patch { cost: 20000.0, need: 55, night: 18 },
+    Patch { cost: 45000.0, need: 56, night: 21 },
+    Patch { cost: 90000.0, need: 57, night: 24 },
+    Patch { cost: 200.0, night: 6 },
+    Patch { cost: 400.0, need: 60, night: 6 },
+    Patch { cost: 800.0, need: 60, night: 7 },
+    Patch { cost: 1600.0, need: 61, night: 9 },
+    Patch { cost: 3000.0, need: 62, night: 11 },
+    Patch { cost: 6000.0, need: 63, night: 13 },
+    Patch { cost: 11000.0, need: 64, night: 15 },
+    Patch { cost: 20000.0, need: 65, night: 18 },
+    Patch { cost: 45000.0, need: 66, night: 21 },
+    Patch { cost: 90000.0, need: 67, night: 24 },
+    Patch { cost: 200.0, night: 6 },
+    Patch { cost: 400.0, need: 70, night: 6 },
+    Patch { cost: 800.0, need: 70, night: 7 },
+    Patch { cost: 1600.0, need: 71, night: 9 },
+    Patch { cost: 3000.0, need: 72, night: 11 },
+    Patch { cost: 6000.0, need: 73, night: 13 },
+    Patch { cost: 11000.0, need: 74, night: 15 },
+    Patch { cost: 20000.0, need: 75, night: 18 },
+    Patch { cost: 45000.0, need: 76, night: 21 },
+    Patch { cost: 90000.0, need: 77, night: 24 },
+    Patch { cost: 200.0, night: 6 },
+    Patch { cost: 400.0, need: 80, night: 6 },
+    Patch { cost: 800.0, need: 80, night: 7 },
+    Patch { cost: 1600.0, need: 81, night: 9 },
+    Patch { cost: 3000.0, need: 82, night: 11 },
+    Patch { cost: 6000.0, need: 83, night: 13 },
+    Patch { cost: 11000.0, need: 84, night: 15 },
+    Patch { cost: 20000.0, need: 85, night: 18 },
+    Patch { cost: 45000.0, need: 86, night: 21 },
+    Patch { cost: 90000.0, need: 87, night: 24 },
+    Patch { cost: 2.0, night: 5, coin: 2 },
+    Patch { cost: 2.0, night: 5, coin: 2 },
+    Patch { cost: 3.0, night: 5, coin: 2, stat: 10 },
+    Patch { cost: 7.0, night: 11, coin: 2 },
+    Patch { cost: 3.0, night: 5, coin: 2 },
+    Patch { cost: 4.0, night: 5, coin: 2, stat: 1 },
+    Patch { cost: 8.0, night: 11, coin: 2, stat: 11 },
+    Patch { cost: 4.0, night: 5, coin: 2 },
+    Patch { cost: 5.0, night: 11, coin: 2 },
+    Patch { cost: 6.0, night: 11, coin: 2 },
+    Patch { cost: 2.0, night: 5, coin: 2 },
+    Patch { cost: 8.0, night: 17, coin: 2 },
+]

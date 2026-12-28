@@ -1,0 +1,239 @@
+namespace sim
+
+// Who the toys are. A toy's index is also the name of its power, the thing it
+// lends to everyone else on a thread it leads.
+pub const REGINALD: u64 = 0
+pub const CORDUROY: u64 = 1
+pub const KNIT: u64 = 2
+pub const PINCUSHION: u64 = 3
+pub const DUCHESS: u64 = 4
+pub const MONTY: u64 = 5
+pub const NELL: u64 = 6
+pub const BARBARA: u64 = 7
+pub const FLIP: u64 = 8
+pub const OCTAVIA: u64 = 9
+pub const DOLLY: u64 = 10
+pub const GERALD: u64 = 11
+pub const BEANS: u64 = 12
+pub const LEFTY: u64 = 13
+pub const CINDER: u64 = 14
+pub const FLUTTERBY: u64 = 15
+
+@derive(Copy)
+pub struct Kind {
+    hp: f64 = 100.0
+    bite: f64 = 10.0
+    period: f64 = 1.0
+    reach: f64 = 1.1
+    pace: f64 = 2.0
+    r: f64 = 0.6
+}
+
+pub const KINDS: [Kind; 16] = [
+    Kind { hp: 150.0, bite: 12.0, period: 1.05, reach: 1.15, pace: 2.0, r: 0.7 },
+    Kind { hp: 75.0, bite: 11.0, period: 1.1, reach: 6.5, pace: 2.2, r: 0.55 },
+    Kind { hp: 105.0, bite: 15.0, period: 0.9, reach: 1.2, pace: 2.7, r: 0.7 },
+    Kind { hp: 125.0, bite: 8.0, period: 1.1, reach: 1.1, pace: 1.7, r: 0.6 },
+    Kind { hp: 70.0, bite: 17.0, period: 0.72, reach: 1.1, pace: 3.7, r: 0.55 },
+    Kind { hp: 85.0, bite: 8.0, period: 0.8, reach: 1.1, pace: 2.2, r: 0.55 },
+    Kind { hp: 230.0, bite: 22.0, period: 1.9, reach: 1.5, pace: 1.4, r: 0.85 },
+    Kind { hp: 100.0, bite: 6.0, period: 1.3, reach: 1.1, pace: 1.6, r: 0.65 },
+    Kind { hp: 105.0, bite: 11.0, period: 1.1, reach: 5.0, pace: 1.7, r: 0.55 },
+    Kind { hp: 120.0, bite: 9.0, period: 1.0, reach: 2.4, pace: 1.6, r: 0.7 },
+    Kind { hp: 90.0, bite: 13.0, period: 0.8, reach: 1.1, pace: 2.9, r: 0.5 },
+    Kind { hp: 85.0, bite: 22.0, period: 1.7, reach: 9.0, pace: 1.7, r: 0.6 },
+    Kind { hp: 110.0, bite: 24.0, period: 1.9, reach: 3.6, pace: 2.0, r: 0.6 },
+    Kind { hp: 80.0, bite: 12.0, period: 0.95, reach: 1.1, pace: 2.4, r: 0.5 },
+    Kind { hp: 140.0, bite: 7.0, period: 0.55, reach: 2.9, pace: 1.8, r: 0.65 },
+    Kind { hp: 130.0, bite: 14.0, period: 1.0, reach: 5.5, pace: 2.4, r: 0.65 },
+]
+
+// Causes of wounds, eight per toy: they decide which motifs a scar can become.
+pub const C_MOTH: u64 = 0
+pub const C_DUST: u64 = 1
+pub const C_BITE: u64 = 2
+pub const C_FISH: u64 = 3
+pub const C_DAMP: u64 = 4
+pub const C_WIND: u64 = 5
+pub const C_HEAVY: u64 = 6
+pub const C_FLOP: u64 = 7
+
+// Motifs. The line above each is its name, what it does and the wound it comes from.
+/// Moonmoth | 35% less harm from flying things, and 30% more to them. | moths
+pub const M_MOTH: u64 = 0
+/// Oak Leaf | Holds 30% more stuffing. | dust
+pub const M_OAK: u64 = 1
+/// Briar Rose | Whatever bites this toy is pricked for a third of the harm. | bites
+pub const M_ROSE: u64 = 2
+/// Lightning | Moves and strikes 25% faster. | silverfish
+pub const M_BOLT: u64 = 3
+/// Raindrop | Never gets soaked, and mends 25% better. | damp
+pub const M_DROP: u64 = 4
+/// Anchor | Can't be blown, dragged or knocked over. | draughts
+pub const M_ANCHOR: u64 = 5
+/// Sunburst | Goes off in warm light when badly hurt, mending everyone near. | heavy blows
+pub const M_SUN: u64 = 6
+/// Heart | Gets back up once each night without help. | flopping
+pub const M_HEART: u64 = 7
+/// Little Sword | Hits 35% harder. | any scar
+pub const M_SWORD: u64 = 8
+/// Swallow | Lends its power 60% more strongly when it leads the thread. | any scar
+pub const M_SWALLOW: u64 = 9
+/// North Star | A Stitch in Time on this toy also bursts like a star. | any scar
+pub const M_STAR: u64 = 10
+/// Honeycomb | Extra stuffing lasts, and there is 40% more room for it. | any scar
+pub const M_HONEY: u64 = 11
+pub const MOTIFS: u64 = 12
+
+pub fn sewn(k: Keep, i: u64, motif: u64) -> bool {
+    for j in 0..5u64 {
+        if k.emb[i * 5 + j] == motif + 1 { return true }
+    }
+    false
+}
+
+pub fn motifs_on(k: Keep, i: u64) -> u64 {
+    let n: u64 = 0
+    for j in 0..5u64 {
+        if k.emb[i * 5 + j] > 0 { n += 1 }
+    }
+    n
+}
+
+pub fn grafted(k: Keep, i: u64, power: u64) -> bool { k.graft[i] == power || k.graft2[i] == power }
+
+/// 1 for a front row, 2 for a middle row, 3 for a back row.
+pub fn row_of(slot: u64) -> u64 { if slot >= 6 { 1 } else if slot >= 3 { 2 } else { 3 } }
+
+/// 0 none, 1 Wall (three in front), 2 Wedge (one in front, two behind it),
+/// 3 Huddle (three at the back).
+pub fn formation(k: Keep) -> u64 {
+    if !has(k, DRILL) { return 0 }
+    let front: u64 = 0
+    let middle: u64 = 0
+    let back: u64 = 0
+    for i in 0..TOYS {
+        if k.owned[i] == 0 || k.slot[i] > 8 { continue }
+        let r = row_of(k.slot[i])
+        if r == 1 { front += 1 } else if r == 2 { middle += 1 } else { back += 1 }
+    }
+    if front == 3 { return 1 }
+    if back == 3 { return 3 }
+    if front == 1 && middle >= 2 { return 2 }
+    0
+}
+
+pub fn parade(k: Keep) -> f64 { if has(k, PARADE) { 2.0 } else { 1.0 } }
+
+/// Largest stuffing a toy can hold, before overstuffing.
+pub fn hold(k: Keep, i: u64) -> f64 {
+    let h: f64 = KINDS[i].hp * std.f64.pow(1.22, rank(k, FIRM))
+    if sewn(k, i, M_OAK) { h *= 1.3 }
+    if has(k, H_NAMES) { h *= 1.0 + 0.01 * k.served[i].to_f64() }
+    // Every motif is also a mended place, and mended places are strong.
+    h *= 1.0 + 0.06 * motifs_on(k, i).to_f64()
+    h *= temper_up(k) * worn(k, i)
+    if k.assist == 1 { h *= 1.25 }
+    if k.assist == 2 { h *= 1.7 }
+    h
+}
+
+/// Spare Fabric: every borrowed patch is extra cloth.
+pub fn worn(k: Keep, i: u64) -> f64 {
+    if !has(k, P_SPARE) { return 1.0 }
+    1.0 + (if k.graft[i] < TOYS { 0.12 } else { 0.0 }) + (if k.graft2[i] < TOYS { 0.12 } else { 0.0 })
+}
+
+/// Losing makes everyone cross, which helps.
+pub fn temper_up(k: Keep) -> f64 { 1.0 + CROSS_GAIN * lower(10.0, k.cross.to_f64()) }
+
+/// Harm done by one strike before powers and threads.
+pub fn strike(k: Keep, i: u64) -> f64 {
+    let d: f64 = KINDS[i].bite * std.f64.pow(1.22, rank(k, CLAWS))
+    if sewn(k, i, M_SWORD) { d *= 1.35 }
+    if has(k, H_NAMES) { d *= 1.0 + 0.01 * k.served[i].to_f64() }
+    d *= 1.0 + 0.06 * motifs_on(k, i).to_f64()
+    d *= temper_up(k) * worn(k, i)
+    if has(k, DRILL) && k.slot[i] < 9 && row_of(k.slot[i]) == 2 { d *= 1.0 + 0.15 * parade(k) }
+    if formation(k) == 2 { d *= 1.0 + 0.2 * parade(k) }
+    d
+}
+
+pub fn team_stuffing(k: Keep) -> f64 {
+    let s: f64 = 0.0
+    for i in 0..TOYS {
+        if k.owned[i] == 1 && k.slot[i] < 9 { s += hold(k, i) }
+    }
+    s
+}
+
+pub fn team_bite(k: Keep) -> f64 {
+    let s: f64 = 0.0
+    for i in 0..TOYS {
+        if k.owned[i] == 1 && k.slot[i] < 9 { s += strike(k, i) / KINDS[i].period }
+    }
+    s
+}
+
+/// Where a formation slot stands. Slots 0 to 2 are the back row, 6 to 8 the front.
+pub fn post_x(slot: u64) -> f64 { 5.9 + (slot / 3).to_f64() * 2.8 }
+pub fn post_y(slot: u64) -> f64 {
+    let nudge: f64 = if slot / 3 == 1 { 0.45 } else { 0.0 }
+    2.1 + (slot % 3).to_f64() * 3.2 + nudge
+}
+
+/// How strongly a toy has a power: its own, patched on, or lent by a thread.
+pub fn power(w: World, i: u64, p: u64) -> f64 {
+    let s: f64 = 0.0
+    if i == p { s = 1.0 }
+    if grafted(w.k, i, p) { s = upper(s, if has(w.k, P_MATCH) { 1.5 } else { 1.0 }) }
+    if w.toys[i].lent & (1u64 << p) != 0 {
+        let t = w.toys[i].link
+        let v: f64 = if has(w.k, LEAD) { 1.5 } else { 1.0 }
+        if t > 0 {
+            let lead = w.threads[t - 1].lead
+            if lead < TOYS && sewn(w.k, lead, M_SWALLOW) { v *= 1.6 }
+            if w.threads[t - 1].lead == LEFTY { v *= 1.4 }
+        }
+        s = upper(s, v)
+    }
+    s
+}
+
+/// The Left Sock copies whoever stands nearest in the line.
+pub fn sock_copies(k: Keep, skip: u64) -> u64 {
+    let best: u64 = NONE
+    let near: f64 = 99.0
+    if k.slot[LEFTY] > 8 { return NONE }
+    let x = post_x(k.slot[LEFTY])
+    let y = post_y(k.slot[LEFTY])
+    for i in 0..TOYS {
+        if i == LEFTY || i == skip || k.owned[i] == 0 || k.slot[i] > 8 { continue }
+        let d = mag(post_x(k.slot[i]) - x, post_y(k.slot[i]) - y)
+        if d < near {
+            near = d
+            best = i
+        }
+    }
+    best
+}
+
+pub fn temper_is(k: Keep, i: u64, side: u64) -> bool { k.temper[i] == side }
+
+// Temperaments: each toy can be one of two ways, never both.
+// Temper 0 | Charge! | Dashes at the biggest thing in the room and bowls it over. | Hold the Line | Stands his ground. Enemies pick on him first, and toys beside him take 20% less.
+// Temper 1 | Nervous Volley | Panics, and flings two extra shots at whoever is closest. | Careful Aim | Breathes out first. Every shot hits 35% harder.
+// Temper 2 | Bite Everyone | Every bite catches everything within reach. | Latch On | Won't let go. Each bite on the same enemy is 12% stronger.
+// Temper 3 | All Pins Out | Fires five pins every three seconds. | Mind the Pins | Toys nearby borrow her prickles.
+// Temper 4 | Nine Lives | Gets away with it three times a night. | First Blood | The first strike on a fresh enemy does three and a half times the harm.
+// Temper 5 | Fast Tempo | The whole army can hear the drum. | Slow March | Toys near the drum take 18% less.
+// Temper 6 | Never Forgets | Every blow taken makes her hit harder, all night. | Gentle Giant | Her stomps mend the toys around her.
+// Temper 7 | Golden Fleece | The army earns 30% more stuffing while she's standing. | Thick Wool | Wraps toys nearby in a woolly shield.
+// Temper 8 | Cold Snap | One strike in five freezes an enemy solid. | Belly Slide | Every third strike goes straight through the crowd.
+// Temper 9 | Eight Arms | Strikes eight enemies at once instead of three. | Ink | Everything she touches is slowed.
+// Temper 10 | Pirouette | Answers every blow she dodges. | Kiss It Better | Every dodge mends whoever needs it most.
+// Temper 11 | High Ground | Can see, and hit, the whole floor. | Long Neck | Also swings his neck at anything close.
+// Temper 12 | Cannonball | Lands half as wide again. | Hopscotch | Every second leap is followed by another at once.
+// Temper 13 | Understudy | Copies two neighbours instead of one. | Left Hook | Every strike lands twice.
+// Temper 14 | Hot Breath | A longer, wider breath. | Warm Glow | Dries and mends everyone near.
+// Temper 15 | True Colours | The whole army fights faster just for seeing them. | Soft Wings | Every wingbeat mends twice as much.

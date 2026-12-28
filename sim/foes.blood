@@ -1,0 +1,460 @@
+namespace sim
+
+// Everything that comes out of the dark end of the attic.
+pub const F_MOTH: u64 = 0
+pub const F_BUNNY: u64 = 1
+pub const F_WORM: u64 = 2
+pub const F_FISH: u64 = 3
+pub const F_DAMP: u64 = 4
+pub const F_DRIP: u64 = 5
+pub const F_BEETLE: u64 = 6
+pub const F_OFFICER: u64 = 7
+pub const F_WISP: u64 = 8
+pub const F_BALL: u64 = 9
+pub const F_THIEF: u64 = 10
+pub const F_NOZZLE: u64 = 11
+pub const F_GNAW: u64 = 16
+pub const F_LEAK: u64 = 17
+pub const F_DRAUGHT: u64 = 18
+pub const F_VACUUM: u64 = 19
+pub const F_GENERAL: u64 = 20
+
+@derive(Copy)
+pub struct Pest { hp: f64 = 20.0, hit: f64 = 5.0, pace: f64 = 1.5, r: f64 = 0.4, rest: f64 = 1.2, worth: f64 = 3.0, cause: u64 = 0 }
+
+pub const PESTS: [Pest; 21] = [
+    Pest { hp: 17.0, hit: 4.5, pace: 1.9, r: 0.35, rest: 1.1, worth: 2.6, cause: 0 },
+    Pest { hp: 26.0, hit: 6.0, pace: 1.6, r: 0.42, rest: 1.2, worth: 3.4, cause: 1 },
+    Pest { hp: 70.0, hit: 24.0, pace: 0.85, r: 0.55, rest: 2.4, worth: 9.0, cause: 2 },
+    Pest { hp: 20.0, hit: 5.0, pace: 3.7, r: 0.35, rest: 0.9, worth: 4.0, cause: 3 },
+    Pest { hp: 105.0, hit: 7.0, pace: 0.9, r: 0.8, rest: 1.6, worth: 11.0, cause: 4 },
+    Pest { hp: 30.0, hit: 6.0, pace: 1.4, r: 0.35, rest: 1.8, worth: 3.5, cause: 4 },
+    Pest { hp: 120.0, hit: 34.0, pace: 1.1, r: 0.65, rest: 2.8, worth: 14.0, cause: 2 },
+    Pest { hp: 130.0, hit: 36.0, pace: 2.1, r: 0.6, rest: 2.6, worth: 15.0, cause: 0 },
+    Pest { hp: 55.0, hit: 4.0, pace: 1.5, r: 0.45, rest: 2.6, worth: 8.0, cause: 5 },
+    Pest { hp: 90.0, hit: 40.0, pace: 7.0, r: 0.55, rest: 9.0, worth: 9.0, cause: 6 },
+    Pest { hp: 45.0, hit: 0.0, pace: 2.7, r: 0.4, rest: 9.0, worth: 40.0, cause: 1 },
+    Pest { hp: 140.0, hit: 9.0, pace: 1.0, r: 0.6, rest: 1.4, worth: 14.0, cause: 6 },
+    Pest {}, Pest {}, Pest {}, Pest {},
+    Pest { hp: 900.0, hit: 38.0, pace: 0.6, r: 1.25, rest: 2.6, worth: 130.0, cause: 2 },
+    Pest { hp: 1500.0, hit: 34.0, pace: 0.45, r: 1.6, rest: 2.4, worth: 190.0, cause: 4 },
+    Pest { hp: 1350.0, hit: 27.0, pace: 0.9, r: 1.3, rest: 2.6, worth: 260.0, cause: 5 },
+    Pest { hp: 2100.0, hit: 46.0, pace: 0.4, r: 1.8, rest: 3.0, worth: 360.0, cause: 6 },
+    Pest { hp: 2600.0, hit: 40.0, pace: 0.8, r: 1.7, rest: 2.6, worth: 0.0, cause: 0 },
+]
+
+pub fn flies(kind: u64) -> bool { kind == F_MOTH || kind == F_OFFICER || kind == F_WISP || kind == F_GENERAL }
+
+pub fn hp_scale(k: Keep) -> f64 { climb(level(k), HP_A, HP_B) * (if k.assist == 2 { 0.65 } else if k.assist == 1 { 0.85 } else { 1.0 }) }
+priv fn climb(n: f64, a: f64, b: f64) -> f64 { std.f64.exp(a * n - b * n * n) }
+pub fn hit_scale(k: Keep) -> f64 {
+    let s = climb(level(k), HIT_A, HIT_B)
+    if k.assist == 1 { s * 0.8 } else if k.assist == 2 { s * 0.55 } else { s }
+}
+pub fn worth_scale(k: Keep) -> f64 { std.f64.pow(PAY_GROWS, level(k)) }
+
+/// How far into the autumn this feels. Postgame nights carry on climbing.
+pub fn level(k: Keep) -> f64 {
+    let n = k.night.to_f64()
+    if k.mode == 4 { n * 1.35 } else { n }
+}
+
+pub fn hatch(mut w: World, kind: u64, x: f64, y: f64) -> u64 {
+    for f in 0..FOES {
+        if w.foes[f].on == 1 { continue }
+        let p = PESTS[kind]
+        let hp = p.hp * hp_scale(w.k)
+        w.foes[f] = Foe {
+            on: 1, kind, x, y: bound(y, 1.2, 9.8), r: p.r, hp, max: hp, hit: p.hit * hit_scale(w.k),
+            face: PI, cool: 0.4 + chance(mut w) * p.rest, seed: chance(mut w), worth: p.worth * worth_scale(w.k),
+            z: if flies(kind) { 1.5 } else { 0.0 },
+        }
+        if kind >= 16 {
+            w.boss = f
+            w.foes[f].y = 5.5
+        }
+        say(mut w, EV_SPAWN, x, y, 0.0, kind)
+        return f
+    }
+    NONE
+}
+
+/// Gentler nights are gentler with the pillows, too.
+priv fn kindly(k: Keep) -> f64 { if k.assist == 2 { 0.4 } else if k.assist == 1 { 0.7 } else { 1.0 } }
+
+/// Who heads straight for the fort, given the chance.
+pub fn runs(k: Keep, kind: u64) -> bool { (kind == F_BUNNY || kind == F_FISH) && k.night >= 3 && k.mode != 1 }
+
+/// How many can get at one toy at once. The rest wait their turn behind.
+pub const SLOTS: u64 = 3
+priv fn bites(kind: u64) -> bool { kind == F_MOTH || kind == F_BUNNY || kind == F_DAMP || kind == F_FISH || kind == F_BEETLE || kind == F_WORM }
+
+/// Biters nearer to a toy than this one is.
+pub fn queued(w: World, f: u64, i: u64) -> u64 {
+    if !bites(w.foes[f].kind) { return 0 }
+    let mine = mag(w.toys[i].x - w.foes[f].x, w.toys[i].y - w.foes[f].y)
+    let n: u64 = 0
+    for o in 0..FOES {
+        let b = w.foes[o]
+        if o == f || b.on == 0 || b.state == 6 || b.target != i || !bites(b.kind) { continue }
+        let d = mag(w.toys[i].x - b.x, w.toys[i].y - b.y)
+        if d < mine || (d == mine && o < f) { n += 1 }
+    }
+    n
+}
+
+/// Nearest standing toy. Sir Reginald is very good at being noticed.
+priv fn prey(w: World, f: u64) -> u64 {
+    let e = w.foes[f]
+    let best: u64 = NONE
+    let low: f64 = 9999.0
+    for i in 0..TOYS {
+        if !ready(w, i) || w.k.owned[i] == 0 { continue }
+        let d = mag(w.toys[i].x - e.x, w.toys[i].y - e.y)
+        if i == REGINALD { d -= if temper_is(w.k, REGINALD, 2) { 4.0 } else { 1.6 } }
+        if e.kind == F_FISH && w.toys[i].link > 0 { d -= 3.0 }
+        if i == e.target { d -= 0.7 }
+        if queued(w, f, i) >= SLOTS { d += 2.4 }
+        if d < low {
+            low = d
+            best = i
+        }
+    }
+    best
+}
+
+pub fn foes_step(mut w: World, dt: f64) {
+    for f in 0..FOES {
+        if w.foes[f].on == 1 { foe_step(mut w, f, dt) }
+    }
+    for f in 0..FOES {
+        let a = w.foes[f]
+        if a.on == 0 || a.state == 3 || a.state == 6 { continue }
+        for o in (f + 1)..FOES {
+            let b = w.foes[o]
+            if b.on == 0 || b.state == 3 || b.state == 6 || flies(a.kind) != flies(b.kind) { continue }
+            let dx = b.x - a.x
+            let dy = b.y - a.y
+            // Flying things spread their wings, so give each its own bit of air.
+            let gap = (a.r + b.r) * (if flies(a.kind) { 1.55 } else { 1.15 })
+            let d = mag(dx, dy)
+            if d < gap && d > 0.001 {
+                let push = (gap - d) / d * 0.2
+                if a.kind < 16 {
+                    w.foes[f].x -= dx * push
+                    w.foes[f].y -= dy * push
+                }
+                if b.kind < 16 {
+                    w.foes[o].x += dx * push
+                    w.foes[o].y += dy * push
+                }
+            }
+        }
+    }
+}
+
+priv fn foe_step(mut w: World, f: u64, dt: f64) {
+    w.foes[f].flash = fade(w.foes[f].flash, dt * 6.0)
+    w.foes[f].trip = fade(w.foes[f].trip, dt)
+    w.foes[f].slow = fade(w.foes[f].slow, dt)
+    w.foes[f].root = fade(w.foes[f].root, dt)
+    w.foes[f].down = fade(w.foes[f].down, dt)
+    w.foes[f].age += dt
+    let e = w.foes[f]
+    if e.state == 6 {
+        going_home(mut w, f, dt)
+        return
+    }
+    if e.burn > 0.0 {
+        w.foes[f].burn = fade(e.burn, dt)
+        hurt_quiet(mut w, f, e.max * 0.025 * dt + strike(w.k, CINDER) * 0.8 * dt)
+        if w.foes[f].on == 0 { return }
+    }
+    if has(w.k, LANTERN) && e.x < 5.2 && e.kind < 16 {
+        hurt_quiet(mut w, f, (strike(w.k, REGINALD) * 1.6 + e.max * 0.03) * dt)
+        if w.foes[f].on == 0 { return }
+    }
+    if w.stage >= 1 && e.kind != F_GENERAL { w.foes[f].cool = upper(e.cool, 0.6) }
+    // Drift from knocks.
+    w.foes[f].x += e.vx * dt
+    w.foes[f].y = bound(e.y + e.vy * dt, 0.9, 10.1)
+    let stop = lower(1.0, dt * 6.0)
+    w.foes[f].vx = mix(e.vx, 0.0, stop)
+    w.foes[f].vy = mix(e.vy, 0.0, stop)
+    let high: f64 = if !flies(e.kind) { 0.0 } else if e.down > 0.0 || e.root > 0.0 { 0.35 } else if e.state == 3 { 0.6 } else { 1.35 + (e.age * 3.0 + e.seed * 9.0).sin() * 0.25 }
+    w.foes[f].z = mix(e.z, high, lower(1.0, dt * 5.0))
+    if e.down > 0.0 { return }
+    if e.kind >= 16 {
+        boss_step(mut w, f, dt)
+        return
+    }
+    if e.kind == F_BALL {
+        roll(mut w, f, dt)
+        return
+    }
+    if e.kind == F_THIEF {
+        sneak(mut w, f, dt)
+        return
+    }
+    if e.state == 4 {
+        // A cocoon hatches into two moths if it's left alone.
+        w.foes[f].t -= dt
+        if w.foes[f].t <= 0.0 {
+            w.foes[f].on = 0
+            let brood: u64 = if alive(w) > 14 { 1 } else { 3 }
+            for n in 0..brood { let _ = hatch(mut w, F_MOTH, e.x, e.y + n.to_f64() * 0.6 - 0.6) }
+        }
+        return
+    }
+    if e.state == 1 {
+        w.foes[f].t -= dt
+        if w.foes[f].t <= 0.0 { heavy_lands(mut w, f) }
+        return
+    }
+    if e.state == 2 {
+        w.foes[f].t -= dt
+        if w.foes[f].t <= 0.0 { w.foes[f].state = 0 }
+        return
+    }
+    if e.kind == F_WORM && e.age > 24.0 && e.hp > e.max * 0.35 {
+        w.foes[f].state = 4
+        w.foes[f].t = 7.0
+        return
+    }
+    if e.kind == F_BUNNY && e.age > 13.0 && e.phase == 0 && w.k.night >= 7 && w.stage == 0 {
+        // Dust breeds in corners.
+        w.foes[f].phase = 1
+        let n = hatch(mut w, F_BUNNY, e.x + 0.4, e.y + 0.3)
+        if n != NONE {
+            w.foes[n].phase = 1
+            w.foes[n].worth = 0.0
+        }
+    }
+    w.foes[f].cool = fade(e.cool, dt * (if e.slow > 0.0 { 0.6 } else { 1.0 }))
+    // Silverfish go for the thread itself.
+    if e.kind == F_FISH {
+        for s in 0..DRAWN {
+            if w.threads[s].on == 2 && off_line(w, w.threads[s], e.x, e.y) < 0.6 {
+                w.threads[s].strain += link_strength(w.k) * 0.16 * dt
+                w.threads[s].pluck = upper(w.threads[s].pluck, 0.25)
+            }
+        }
+    }
+    let i = prey(w, f)
+    // Bunnies and silverfish would rather have the pillows than a fight.
+    if i != NONE && (runs(w.k, e.kind) || w.twist == 2) && e.x > 1.5 && mag(w.toys[i].x - e.x, w.toys[i].y - e.y) > (if w.foes[f].x < w.toys[i].x { 1.0 } else { 1.7 }) { i = NONE }
+    w.foes[f].target = i
+    if e.x < 1.5 {
+        w.foes[f].on = 0
+        // Mended enemies stand guard at the door, one thief each.
+        if w.friends > 0 && w.k.night >= LEARN_GUARD {
+            w.friends -= 1
+            say(mut w, EV_BLOCK, 1.6, e.y, 0.0, 5)
+            return
+        }
+        w.fort -= PESTS[e.kind].hit * FORT_BITE * kindly(w.k)
+        say(mut w, EV_FORT, e.x, e.y, w.fort, 0)
+        return
+    }
+    let tx = if i == NONE { 0.0 } else { w.toys[i].x }
+    let ty = if i == NONE { mix(e.y, 5.5, 0.3) } else { w.toys[i].y }
+    let dx = tx - e.x
+    let dy = ty - e.y
+    let d = upper(0.01, mag(dx, dy))
+    w.foes[f].face = turn(e.face, std.f64.atan2(dy, dx), dt * 6.0)
+    let reach = e.r + (if i == NONE { 0.0 } else { KINDS[i].r }) + 0.25
+    if e.kind == F_DRIP || e.kind == F_WISP { reach = 5.0 }
+    if e.kind == F_OFFICER { reach = 4.2 }
+    if e.kind == F_NOZZLE { reach = 3.4 }
+    if i != NONE && e.age < 40.0 && d < reach + 1.7 && queued(w, f, i) >= SLOTS {
+        // Someone's in the way. Hang back, and edge round.
+        let side: f64 = if e.seed > 0.5 { 1.0 } else { 0.0 - 1.0 }
+        let back = if d < reach + 1.3 && e.root <= 0.0 { 1.6 } else { 0.0 }
+        w.foes[f].x += (0.0 - dx / d * back - dy / d * side * 0.35) * dt
+        w.foes[f].y += (0.0 - dy / d * back + dx / d * side * 0.35) * dt
+        return
+    }
+    // Nobody stops short of the floor, where a toy could never reach them.
+    let outside = e.x > FIELD_W - 1.8
+    if (d > reach || outside) && e.root <= 0.0 {
+        let p = PESTS[e.kind].pace * (if e.slow > 0.0 { 0.5 } else { 1.0 }) * (if e.x > FIELD_W - 2.0 { 1.6 } else { 1.0 })
+        let sway: f64 = if e.kind == F_MOTH { (e.age * 2.6 + e.seed * 20.0).sin() * 0.9 } else if e.kind == F_FISH { (e.age * 7.0 + e.seed * 9.0).sin() * 0.7 } else { 0.0 }
+        // Bunnies hop; everyone else crawls.
+        let hop: f64 = if e.kind == F_BUNNY { upper(0.0, (e.age * 5.5 + e.seed * 9.0).sin()) * 2.0 } else { 1.0 }
+        w.foes[f].x += (dx / d * p * hop - dy / d * sway) * dt
+        w.foes[f].y += (dy / d * p * hop + dx / d * sway) * dt
+        return
+    }
+    if e.cool > 0.0 || i == NONE || (e.root > 0.0 && d > reach) { return }
+    w.foes[f].cool = PESTS[e.kind].rest
+    if e.kind == F_WORM || e.kind == F_BEETLE || e.kind == F_OFFICER {
+        wind_up(mut w, f, tx, ty, if e.kind == F_WORM { 0.95 } else { 1.25 }, 1.25)
+    } else if e.kind == F_DRIP {
+        throw(mut w, Shot { on: 4, x: e.x, y: e.y, sx: e.x, sy: e.y, tx, ty, span: 0.9, arc: 1.6, by: f, hit: e.hit })
+    } else if e.kind == F_WISP {
+        // A cold puff: pushes toys back and stretches threads.
+        say(mut w, EV_GUST, e.x, e.y, 0.6, 1)
+        if w.toys[i].anchored == 0 && !sewn(w.k, i, M_ANCHOR) { w.toys[i].vx -= 9.0 }
+        hurt_toy(mut w, i, e.hit, C_WIND, f)
+    } else if e.kind == F_NOZZLE {
+        if w.toys[i].anchored == 0 && !sewn(w.k, i, M_ANCHOR) {
+            w.toys[i].vx -= dx / d * 9.0
+            w.toys[i].vy -= dy / d * 9.0
+        }
+        hurt_toy(mut w, i, e.hit, C_HEAVY, f)
+    } else {
+        hurt_toy(mut w, i, e.hit, PESTS[e.kind].cause, f)
+        if e.kind == F_DAMP { soak(mut w, i, 4.0) }
+    }
+}
+
+/// Burns and lantern light: harm without a number popping up every frame.
+priv fn hurt_quiet(mut w: World, f: u64, harm: f64) {
+    if w.foes[f].kind == F_GENERAL { return }
+    if w.foes[f].hp - harm <= 0.0 { hurt_foe(mut w, f, harm + 1.0, w.foes[f].by) } else { w.foes[f].hp -= harm }
+}
+
+/// Signal a heavy blow. The ring on the floor is where it will land.
+pub fn wind_up(mut w: World, f: u64, x: f64, y: f64, r: f64, time: f64) {
+    let t = time + (if has(w.k, EYE) { 0.5 } else { 0.0 })
+    w.foes[f].state = 1
+    w.foes[f].t = t
+    w.foes[f].wind = t
+    w.foes[f].tx = x
+    w.foes[f].ty = y
+    w.foes[f].tr = r
+    say(mut w, EV_WARN, x, y, r, f)
+}
+
+priv fn heavy_lands(mut w: World, f: u64) {
+    let e = w.foes[f]
+    w.foes[f].state = 2
+    w.foes[f].t = 0.7
+    w.foes[f].cool = PESTS[e.kind].rest
+    if e.kind < 16 && e.root <= 0.0 && e.kind != F_WORM {
+        // Lunge at the spot.
+        w.foes[f].vx = (e.tx - e.x) * 4.0
+        w.foes[f].vy = (e.ty - e.y) * 4.0
+    }
+    say(mut w, EV_STOMP, e.tx, e.ty, e.tr, 100 + e.kind)
+    let free = has(w.k, H_GOLD) && w.gilded != w.wave + 1
+    let hit = false
+    for i in 0..TOYS {
+        if !ready(w, i) || mag(w.toys[i].x - e.tx, w.toys[i].y - e.ty) > e.tr + KINDS[i].r * 0.6 { continue }
+        if free {
+            hit = true
+            w.toys[i].guard = 0.5
+            say(mut w, EV_TIMELY, e.tx, e.ty, 1.0, i)
+            continue
+        }
+        hurt_toy(mut w, i, e.hit, if e.kind == F_WORM || e.kind == F_BEETLE { C_BITE } else { C_HEAVY }, f)
+        if w.toys[i].guard <= 0.0 && e.kind >= 16 { w.toys[i].stun = 0.7 }
+        if e.kind == F_LEAK { soak(mut w, i, 7.0) }
+    }
+    if hit { w.gilded = w.wave + 1 }
+}
+
+/// Mothballs roll the length of the floor. A tripwire stops them dead.
+priv fn roll(mut w: World, f: u64, dt: f64) {
+    let e = w.foes[f]
+    if e.state == 0 {
+        w.foes[f].state = 1
+        w.foes[f].t = 1.6
+        w.foes[f].wind = 1.6
+        w.foes[f].tr = 0.0
+        w.foes[f].tx = 0.0
+        w.foes[f].ty = e.y
+        say(mut w, EV_WARN, 10.0, e.y, -1.0, f)
+        return
+    }
+    if e.state == 1 {
+        w.foes[f].t -= dt
+        if w.foes[f].t <= 0.0 { w.foes[f].state = 3 }
+        return
+    }
+    if e.state == 2 {
+        w.foes[f].t -= dt
+        if w.foes[f].t <= 0.0 { w.foes[f].state = 3 }
+        return
+    }
+    if e.root > 0.0 { return }
+    w.foes[f].x -= 7.0 * dt * (if e.slow > 0.0 { 0.5 } else { 1.0 })
+    if e.x < 1.2 {
+        w.foes[f].on = 0
+        w.fort -= 5.0 * FORT_BITE * kindly(w.k)
+        say(mut w, EV_FORT, 1.2, e.y, w.fort, 1)
+        return
+    }
+    for i in 0..TOYS {
+        if ready(w, i) && w.toys[i].stun <= 0.0 && mag(w.toys[i].x - e.x, w.toys[i].y - e.y) < e.r + KINDS[i].r {
+            hurt_toy(mut w, i, e.hit, C_HEAVY, f)
+            w.toys[i].stun = 0.6
+            w.toys[i].vx = -4.0
+        }
+    }
+}
+
+/// A silverfish with a sack: runs in, grabs, runs off.
+priv fn sneak(mut w: World, f: u64, dt: f64) {
+    let e = w.foes[f]
+    if e.root > 0.0 { return }
+    let p = PESTS[e.kind].pace * (if e.slow > 0.0 { 0.5 } else { 1.0 })
+    if e.state == 0 {
+        w.foes[f].face = PI
+        w.foes[f].x -= p * dt
+        w.foes[f].y += (e.age * 3.0).cos() * 1.6 * dt
+        if e.x < 5.5 {
+            w.foes[f].state = 5
+            w.k.fluff = w.k.fluff * 0.97
+        }
+    } else {
+        w.foes[f].face = 0.0
+        w.foes[f].x += p * 1.15 * dt
+        w.foes[f].y += (e.age * 4.0).sin() * 1.8 * dt
+        if e.x > FIELD_W + 1.5 { w.foes[f].on = 0 }
+    }
+}
+
+// ---- Sewing the enemy ----------------------------------------------------
+
+pub fn sew_foe(mut w: World, f: u64, amount: f64) {
+    if w.foes[f].on == 0 || w.foes[f].kind >= 16 { return }
+    let left = w.foes[f].hp / w.foes[f].max
+    // The more worn out they are, the easier they are to mend.
+    w.foes[f].sew += 0.34 + amount / w.foes[f].max * 0.6 + (1.0 - left) * 0.4
+    w.foes[f].root = upper(w.foes[f].root, 1.5)
+    if w.foes[f].sew >= 1.0 { befriend(mut w, f) } else { say(mut w, EV_SEWN, w.foes[f].x, w.foes[f].y, w.foes[f].sew, f) }
+}
+
+pub fn befriend(mut w: World, f: u64) {
+    let e = w.foes[f]
+    w.foes[f].state = 6
+    w.foes[f].t = 0.0
+    w.foes[f].link = 0
+    w.k.mended_foes += 1
+    say(mut w, EV_SEWN, e.x, e.y, 2.0, f)
+    earn(mut w, e.worth * 2.0, e.x, e.y)
+    if w.friends < 8 { w.friends += 1 }
+    relink(mut w)
+}
+
+priv fn going_home(mut w: World, f: u64, dt: f64) {
+    let e = w.foes[f]
+    w.foes[f].t += dt
+    w.foes[f].z = mix(e.z, if flies(e.kind) { 2.4 } else { 0.0 }, dt * 2.0)
+    w.foes[f].face = turn(e.face, PI, dt * 4.0)
+    w.foes[f].x -= 2.6 * dt
+    w.foes[f].y += (e.age * 3.0).sin() * dt
+    if e.x < 1.4 { w.foes[f].on = 0 }
+}
+
+/// Mended enemies flutter over the army and do what they can.
+pub fn friends_step(mut w: World, dt: f64) {
+    if w.friends == 0 || w.phase != 1 || w.stage > 0 { return }
+    w.friend_t -= dt * w.friends.to_f64()
+    if w.friend_t > 0.0 { return }
+    w.friend_t = 4.0
+    fluff_to_worst(mut w, 5.0, 5.5, mend_power(w.k) * 0.6, 0)
+    let f = nearest_foe(w, 8.0, 5.5, 9.0)
+    if f != NONE { fire(mut w, 8, 6.0, 5.5, f, strike(w.k, REGINALD) * 1.2, NONE) }
+}

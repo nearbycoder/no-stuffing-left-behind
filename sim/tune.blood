@@ -1,0 +1,19 @@
+namespace sim
+
+// The handful of numbers that set how hard and how long the autumn is.
+// tests/bots.mjs plays whole campaigns against them.
+
+// Enemy strength on night n is e to the (A n - B n squared).
+pub const HP_A: f64 = 0.378
+pub const HP_B: f64 = 0.0024
+pub const HIT_A: f64 = 0.290
+pub const HIT_B: f64 = 0.0016
+// What everything pays on night n, and what each further rank costs.
+pub const PAY_GROWS: f64 = 1.2
+pub const RANK_GROWS: f64 = 1.5
+// How much of the fort a pest carries off, as a share of its own bite.
+pub const FORT_BITE: f64 = 1.0
+// How much stuffing and bite each lost night in a row adds.
+pub const CROSS_GAIN: f64 = 0.15
+// How much of the fort is put right between one wave and the next.
+pub const PLUMP: f64 = 0.15

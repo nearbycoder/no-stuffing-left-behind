@@ -1,0 +1,30 @@
+{
+  "title": "No Stuffing Left Behind",
+  "slug": "no-stuffing-left-behind",
+  "series": "Idle Hands",
+  "play": "play/",
+  "repo": "https://github.com/nearbycoder/no-stuffing-left-behind",
+  "cover": "media/cover.jpg",
+  "screenshots": [
+    "media/shots/01-first-thread.jpg",
+    "media/shots/02-shapes.jpg",
+    "media/shots/03-wash-day.jpg",
+    "media/shots/04-many-threads.jpg",
+    "media/shots/05-workbox.jpg",
+    "media/shots/06-the-lawn.jpg",
+    "media/shots/07-phone.jpg",
+    "media/shots/08-phone-quilt.jpg",
+    "media/shots/09-phone-lawn.jpg"
+  ],
+  "trailer": "media/trailer.mp4",
+  "trailerHD": "media/trailer-hd.mp4",
+  "poster": "media/poster.jpg",
+  "captions": "media/trailer.vtt",
+  "transcript": "media/transcript.txt",
+  "voice": "play/audio/voice/beat-0-0.mp3",
+  "voiceText": "Reggie! You're leaking. Hold still.",
+  "voiceName": "Thimble",
+  "wasm": "play/game.wasm",
+  "upgradeCount": 146,
+  "tagline": "They do the fighting. You do the sewing."
+}

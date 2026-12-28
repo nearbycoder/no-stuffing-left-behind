@@ -1,0 +1,981 @@
+namespace sim
+
+// The red thread: a real line with sag and snap, and everything one stroke
+// can mean. Thimble draws through nodes; pulling tight turns them into a link.
+
+pub const S_NONE: u64 = 0
+pub const S_RUN: u64 = 1
+pub const S_TENT: u64 = 2
+pub const S_LOOP: u64 = 3
+pub const S_BOW: u64 = 4
+pub const S_STAR: u64 = 5
+
+/// The night each way of sewing is learned.
+pub const LEARN_RUN: u64 = 2
+pub const LEARN_TENT: u64 = 4
+pub const LEARN_LOOP: u64 = 8
+pub const LEARN_WIRE: u64 = 12
+pub const LEARN_BOW: u64 = 13
+pub const LEARN_PATCH: u64 = 15
+pub const LEARN_QUILT: u64 = 18
+pub const LEARN_STAR: u64 = 20
+pub const LEARN_DARK: u64 = 10
+pub const LEARN_RUSH: u64 = 19
+pub const LEARN_GREEDY: u64 = 22
+pub const LEARN_FOE: u64 = 24
+// Things found at the bottom of the tub on later Wash Days.
+pub const FIND_CRISP: u64 = 2
+pub const FIND_BOUNCE: u64 = 3
+pub const FIND_ALL: u64 = 4
+pub const FIND_RETIE: u64 = 5
+pub const LEARN_GUARD: u64 = 26
+// Out on the lawn there are no walls, so trouble comes from both sides.
+pub const LAWN: u64 = 28
+
+pub fn knows(k: Keep, night: u64) -> bool { k.best >= night || k.mode == 4 }
+
+pub fn shape_known(k: Keep, s: u64) -> bool {
+    match s {
+        1 => knows(k, LEARN_RUN),
+        2 => knows(k, LEARN_TENT),
+        3 => knows(k, LEARN_LOOP),
+        4 => knows(k, LEARN_BOW),
+        5 => knows(k, LEARN_STAR),
+        _ => false,
+    }
+}
+
+// Furniture the thread can be tied to.
+pub const POST_X: [f64; 6] = [10.6, 15.2, 3.4, 10.6, 15.2, 18.2]
+pub const POST_Y: [f64; 6] = [0.5, 0.7, 10.6, 10.7, 10.5, 5.5]
+
+@derive(Copy)
+pub struct Spot { x: f64 = 0.0, y: f64 = 0.0, z: f64 = 0.0, ok: bool = false }
+
+pub fn spot(w: World, node: u64) -> Spot {
+    if node < TOYS {
+        let t = w.toys[node]
+        let h: f64 = if t.state == 2 { 0.35 } else { 0.8 }
+        return Spot { x: t.x, y: t.y, z: t.z + h, ok: t.on == 1 && t.state != 5 }
+    }
+    if node >= N_ANCHOR && node < N_ANCHOR + ANCHORS {
+        let a = node - N_ANCHOR
+        return Spot { x: POST_X[a], y: POST_Y[a], z: 0.75, ok: true }
+    }
+    if node >= N_FOE && node < N_FOE + FOES {
+        let f = w.foes[node - N_FOE]
+        return Spot { x: f.x, y: f.y, z: f.z + 0.4, ok: f.on == 1 && f.state != 6 }
+    }
+    if node >= N_SEAM && node < N_SEAM + 5 {
+        let s = node - N_SEAM
+        return Spot { x: w.seam_x[s], y: w.seam_y[s], z: if s == 4 { 1.5 } else { 1.9 }, ok: w.stage >= 2 && w.seam_done[s] == 0 && (s < 4 || w.stage == 3) }
+    }
+    if node == N_BIG { return Spot { x: w.big_x, y: w.big_y, z: 1.4, ok: w.big == 1 } }
+    Spot {}
+}
+
+pub fn node_reach(w: World, node: u64) -> f64 {
+    if node < TOYS { return KINDS[node].r + 0.28 }
+    if node >= N_SEAM && node < N_SEAM + 5 { return 0.95 }
+    if node == N_BIG { return 1.8 }
+    if node >= N_FOE && node < N_FOE + FOES { return w.foes[node - N_FOE].r + 0.25 }
+    0.8
+}
+
+/// The nearest thing that could take a stitch, within `slack` of a point.
+pub fn node_near(w: World, x: f64, y: f64, slack: f64) -> u64 {
+    let best: u64 = NONE
+    let near: f64 = 1.0
+    if w.big == 1 {
+        return if mag(x - w.big_x, y - w.big_y) < 1.8 + slack { N_BIG } else { NONE }
+    }
+    for i in 0..TOYS {
+        let s = spot(w, i)
+        if !s.ok { continue }
+        let d = mag(x - s.x, y - s.y) / (node_reach(w, i) + slack)
+        if d < near {
+            near = d
+            best = i
+        }
+    }
+    if w.stage >= 2 {
+        for i in 0..5u64 {
+            let s = spot(w, N_SEAM + i)
+            if !s.ok { continue }
+            let d = mag(x - s.x, y - s.y) / (0.95 + slack)
+            if d < near {
+                near = d
+                best = N_SEAM + i
+            }
+        }
+    }
+    if knows(w.k, LEARN_WIRE) && w.stage < 2 {
+        for i in 0..ANCHORS {
+            let d = mag(x - POST_X[i], y - POST_Y[i]) / (0.8 + slack)
+            if d < near {
+                near = d
+                best = N_ANCHOR + i
+            }
+        }
+    }
+    // Enemies can only be sewn into a thread that already holds a toy.
+    if knows(w.k, LEARN_FOE) && w.threads[DRAWN].on == 1 && w.stage < 2 {
+        for i in 0..FOES {
+            let s = spot(w, N_FOE + i)
+            if !s.ok || w.foes[i].kind >= 16 { continue }
+            let d = mag(x - s.x, y - s.y) / (node_reach(w, N_FOE + i) + slack * 0.5)
+            if d < near * 0.8 {
+                near = d
+                best = N_FOE + i
+            }
+        }
+    }
+    best
+}
+
+pub fn thread_len(w: World, t: Thread) -> f64 {
+    let sum: f64 = 0.0
+    if t.n < 2 { return 0.0 }
+    for j in 1..t.n {
+        let a = spot(w, t.node[j - 1])
+        let b = spot(w, t.node[j])
+        sum += mag(a.x - b.x, a.y - b.y)
+    }
+    if t.closed == 1 {
+        let a = spot(w, t.node[t.n - 1])
+        let b = spot(w, t.node[0])
+        sum += mag(a.x - b.x, a.y - b.y)
+    }
+    sum
+}
+
+/// Has this turned up yet? The later ones take a night to come out in the wash.
+pub fn found(k: Keep, n: u64) -> bool { k.washes > n || (k.washes == n && (n < FIND_ALL || k.won > 0)) }
+
+/// From the second Wash Day, the first thread of every wave is a clean one.
+pub fn crisp(w: World) -> bool { found(w.k, FIND_CRISP) && w.k.mode != 1 && w.crisp != w.wave + 1 }
+
+pub fn stroke_cost(w: World, t: Thread, extra: f64) -> f64 {
+    if w.stage >= 2 { return 0.0 }
+    if t.n == 1 && has(w.k, H_THIMBLE) { return 0.0 }
+    if crisp(w) && t.n > 1 { return 0.0 }
+    0.9 + 0.4 * (thread_len(w, t) + extra) + 0.3 * t.n.to_f64()
+}
+
+priv fn crosses(a: Spot, b: Spot, c: Spot, d: Spot) -> bool {
+    let s1 = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+    let s2 = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x)
+    let s3 = (d.x - c.x) * (a.y - c.y) - (d.y - c.y) * (a.x - c.x)
+    let s4 = (d.x - c.x) * (b.y - c.y) - (d.y - c.y) * (b.x - c.x)
+    s1 * s2 < 0.0 && s3 * s4 < 0.0
+}
+
+pub fn shape_of(w: World, t: Thread) -> u64 {
+    if t.n < 3 { return S_NONE }
+    let found: u64 = S_NONE
+    if t.closed == 1 {
+        let hits: u64 = 0
+        for i in 0..t.n {
+            for j in (i + 1)..t.n {
+                let a = spot(w, t.node[i])
+                let b = spot(w, t.node[(i + 1) % t.n])
+                let c = spot(w, t.node[j])
+                let d = spot(w, t.node[(j + 1) % t.n])
+                if j == i + 1 || (j + 1) % t.n == i { continue }
+                if crosses(a, b, c, d) { hits += 1 }
+            }
+        }
+        found = if t.n == 3 { S_TENT } else if hits == 0 { S_LOOP } else if hits < 3 { S_BOW } else { S_STAR }
+    } else {
+        // A running stitch is nearly straight: no toy strays from the line.
+        let a = spot(w, t.node[0])
+        let b = spot(w, t.node[t.n - 1])
+        let len = upper(0.01, mag(b.x - a.x, b.y - a.y))
+        let straight = len > 2.0
+        for j in 1..(t.n - 1) {
+            let p = spot(w, t.node[j])
+            let off = ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)).abs() / len
+            if off > 0.75 { straight = false }
+        }
+        if straight { found = S_RUN }
+    }
+    // A tangle is only a bow until stars have been thought of.
+    if found == S_STAR && !shape_known(w.k, S_STAR) { found = S_BOW }
+    if shape_known(w.k, found) { found } else { S_NONE }
+}
+
+pub fn inside(w: World, t: Thread, x: f64, y: f64) -> bool {
+    if t.closed == 0 || t.n < 3 { return false }
+    let odd = false
+    for i in 0..t.n {
+        let a = spot(w, t.node[i])
+        let b = spot(w, t.node[(i + 1) % t.n])
+        if (a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x { odd = !odd }
+    }
+    odd
+}
+
+/// Distance from a point to the nearest stretch of a thread.
+pub fn off_line(w: World, t: Thread, x: f64, y: f64) -> f64 {
+    let best: f64 = 99.0
+    if t.n < 2 { return best }
+    let segs = t.n - 1 + t.closed
+    for j in 0..segs {
+        let a = spot(w, t.node[j])
+        let b = spot(w, t.node[(j + 1) % t.n])
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let u = bound(((x - a.x) * dx + (y - a.y) * dy) / upper(0.0001, dx * dx + dy * dy), 0.0, 1.0)
+        best = lower(best, mag(x - a.x - dx * u, y - a.y - dy * u))
+    }
+    best
+}
+
+// ---- Drawing ------------------------------------------------------------
+
+pub fn begin(mut w: World, node: u64) -> bool {
+    if w.phase > 1 || node == NONE || !spot(w, node).ok { return false }
+    if w.stage == 1 { return give(mut w, node) }
+    if node >= N_FOE && node < N_SEAM { return false }
+    w.threads[DRAWN] = Thread { on: 1, n: 1 }
+    w.threads[DRAWN].node[0] = node
+    let s = spot(w, node)
+    w.draw_x = s.x
+    w.draw_y = s.y
+    w.draw_dry = 0
+    w.draw_shape = 0
+    lay(mut w, DRAWN)
+    weigh(mut w)
+    say(mut w, EV_NODE, s.x, s.y, 1.0, node)
+    true
+}
+
+/// Work out what this stroke would do if it were pulled now.
+pub fn weigh(mut w: World) {
+    let t = w.threads[DRAWN]
+    if t.on == 0 { return }
+    w.draw_shape = shape_of(w, t)
+    w.draw_cost = stroke_cost(w, t, 0.0)
+    w.draw_mend = mend_for(w, t, 1.0)
+    w.draw_ripe = 0.0
+    for j in 0..t.n {
+        if t.node[j] < TOYS { w.draw_ripe = upper(w.draw_ripe, ripeness(w, t.node[j])) }
+    }
+}
+
+/// Above zero while a heavy blow is close enough to be stitched in time.
+pub fn ripeness(w: World, i: u64) -> f64 {
+    let t = w.toys[i]
+    let window = ripe_window(w.k)
+    let best: f64 = 0.0
+    for f in 0..FOES {
+        let e = w.foes[f]
+        if e.on == 0 || e.state != 1 || e.tr <= 0.0 || e.t > window { continue }
+        if mag(t.x - e.tx, t.y - e.ty) < e.tr + KINDS[i].r * 0.6 { best = upper(best, 1.0 - e.t / window * 0.7) }
+    }
+    best
+}
+
+pub fn draw_add(mut w: World, node: u64) {
+    let t = w.threads[DRAWN]
+    if t.on == 0 || node == NONE || t.closed == 1 { return }
+    let last = t.node[t.n - 1]
+    if node == last { return }
+    // Going straight back unpicks the last stitch. Not on the last night: with
+    // everyone crowded round him, a line may cross the same friend twice.
+    if w.stage < 2 && t.n >= 2 && node == t.node[t.n - 2] {
+        w.threads[DRAWN].n -= 1
+        w.threads[DRAWN].node[t.n - 1] = NONE
+        w.draw_dry = 0
+        lay(mut w, DRAWN)
+        weigh(mut w)
+        return
+    }
+    let closing = w.stage < 2 && node == t.node[0] && t.n >= 3 && node < TOYS
+    let seen = false
+    for j in 0..t.n {
+        if t.node[j] == node { seen = true }
+    }
+    if seen && !closing && !(w.stage < 2 && has(w.k, BACKST) && node < TOYS) { return }
+    if t.n >= NODES - 1 { return }
+    let a = spot(w, last)
+    let b = spot(w, node)
+    let gap = mag(a.x - b.x, a.y - b.y)
+    if stroke_cost(w, t, gap) + 0.3 > w.spool && w.stage < 2 {
+        w.draw_dry = 1
+        return
+    }
+    w.draw_dry = 0
+    if closing {
+        w.threads[DRAWN].closed = 1
+    } else {
+        w.threads[DRAWN].node[t.n] = node
+        w.threads[DRAWN].n += 1
+    }
+    lay(mut w, DRAWN)
+    weigh(mut w)
+    say(mut w, EV_NODE, b.x, b.y, (t.n + 1).to_f64(), node)
+}
+
+/// Follow the pointer. Fast swipes are sampled so no toy is skipped.
+pub fn draw_to(mut w: World, x: f64, y: f64, slack: f64) {
+    if w.threads[DRAWN].on == 0 { return }
+    let gx = x - w.draw_x
+    let gy = y - w.draw_y
+    let steps = (mag(gx, gy) / 0.3).ceil().to_u64()
+    let count: u64 = if steps > 80 { 80 } else if steps == 0 { 1 } else { steps }
+    let ox = w.draw_x
+    let oy = w.draw_y
+    for s in 1..(count + 1) {
+        let u = s.to_f64() / count.to_f64()
+        let node = node_near(w, ox + gx * u, oy + gy * u, slack)
+        if node != NONE { draw_add(mut w, node) }
+    }
+    w.draw_x = x
+    w.draw_y = y
+}
+
+pub fn let_go(mut w: World) {
+    w.threads[DRAWN].on = 0
+    w.threads[DRAWN].n = 0
+    w.draw_dry = 0
+    w.draw_shape = 0
+}
+
+// ---- Pulling tight ------------------------------------------------------
+
+pub fn toys_on(t: Thread) -> u64 {
+    let n: u64 = 0
+    for j in 0..t.n {
+        if t.node[j] < TOYS { n += 1 }
+    }
+    n
+}
+
+pub fn mend_for(w: World, t: Thread, might: f64) -> f64 {
+    let n = toys_on(t)
+    if n == 0 { return 0.0 }
+    let m = mend_power(w.k) * might * (1.0 + chain_gain(w.k) * (n - 1).to_f64())
+    // Mending in a rhythm, without letting anyone flop, builds a little.
+    m * (1.0 + 0.04 * lower(10.0, w.combo.to_f64()))
+}
+
+pub fn pull(mut w: World) {
+    let t = w.threads[DRAWN]
+    let_go(mut w)
+    if t.on == 0 || t.n == 0 || w.phase > 1 { return }
+    let cost = stroke_cost(w, t, 0.0)
+    if t.node[0] == N_BIG {
+        tend_big(mut w)
+        return
+    }
+    if w.stage >= 2 {
+        sew_seams(mut w, t)
+        return
+    }
+    let n = toys_on(t)
+    if n == 0 {
+        if t.n >= 2 {
+            w.spool = upper(0.0, w.spool - cost)
+            tripwire(mut w, t)
+        }
+        return
+    }
+    if t.n == 1 && w.tap_cool > 0.0 { return }
+    if w.spool < cost {
+        if t.n > 1 || w.spool < 0.4 {
+            say(mut w, EV_BLOCK, w.tx, w.ty, 0.0, 1)
+            return
+        }
+    }
+    let clean = t.n > 1 && crisp(w)
+    if clean { w.crisp = w.wave + 1 }
+    w.spool = upper(0.0, w.spool - cost)
+    if n >= 4 && found(w.k, FIND_ALL) && w.k.mode != 1 {
+        // Nobody left out: with everyone on one thread, half of it comes back.
+        let out: u64 = 0
+        for i in 0..TOYS {
+            if w.toys[i].on == 1 && w.toys[i].state != 5 && !threaded(t, i) { out += 1 }
+        }
+        if out == 0 {
+            w.spool = lower(w.spool_max, w.spool + w.spool_max * 0.5)
+            say(mut w, EV_SHAPE, w.toys[t.node[0]].x, w.toys[t.node[0]].y, n.to_f64(), 6)
+        }
+    }
+    w.k.strokes += 1
+    w.combo += 1
+    w.combo_t = 9.0
+    // Remember this seam for the treadle machine.
+    if n >= 2 {
+        w.k.seam_n = 0
+        w.k.seam_closed = t.closed
+        for j in 0..t.n {
+            if t.node[j] < TOYS || (t.node[j] >= N_ANCHOR && t.node[j] < N_FOE) {
+                w.k.seam[w.k.seam_n] = t.node[j]
+                w.k.seam_n += 1
+            }
+        }
+    }
+    if w.k.mode != 3 || w.k.dream != 2 { gain_quilt(mut w, 2.0 + 1.6 * n.to_f64()) }
+    fasten(mut w, t, if t.n == 1 && has(w.k, H_THIMBLE) || clean { 1.5 } else { 1.0 }, 0)
+}
+
+/// Which powers this thread lends.
+pub fn lends(w: World, t: Thread) -> u64 {
+    let mask: u64 = 0
+    let taken: u64 = 0
+    let most: u64 = if has(w.k, P_CRAZY) { 3 } else { 1 }
+    let tail: u64 = NONE
+    for j in 0..t.n {
+        let i = t.node[j]
+        if i >= TOYS { continue }
+        tail = i
+        if taken < most {
+            mask |= powers_of(w, i)
+            taken += 1
+        }
+    }
+    if has(w.k, L_CHOIR) && tail < TOYS { mask |= powers_of(w, tail) }
+    mask
+}
+
+pub fn powers_of(w: World, i: u64) -> u64 {
+    let m: u64 = 1u64 << i
+    if w.k.graft[i] < TOYS { m |= 1u64 << w.k.graft[i] }
+    if w.k.graft2[i] < TOYS { m |= 1u64 << w.k.graft2[i] }
+    if i == LEFTY { m |= w.toys[LEFTY].own_pow }
+    m
+}
+
+/// Recompute who is tied to what, newest thread first.
+pub fn relink(mut w: World) {
+    for i in 0..TOYS {
+        w.toys[i].link = 0
+        w.toys[i].lent = 0
+        w.toys[i].anchored = 0
+    }
+    for i in 0..FOES { w.foes[i].link = 0 }
+    let age: [f64; 16] = [9999.0; 16]
+    for s in 0..DRAWN {
+        let t = w.threads[s]
+        if t.on != 2 { continue }
+        let mask = lends(w, t)
+        let fixed: u64 = 0
+        for j in 0..t.n {
+            if t.node[j] >= N_ANCHOR && t.node[j] < N_FOE { fixed = 1 }
+        }
+        for j in 0..t.n {
+            let i = t.node[j]
+            if i < TOYS {
+                w.toys[i].lent |= mask
+                if fixed == 1 { w.toys[i].anchored = 1 }
+                if t.age < age[i] {
+                    age[i] = t.age
+                    w.toys[i].link = s + 1
+                }
+            } else if i >= N_FOE && i < N_SEAM {
+                w.foes[i - N_FOE].link = s + 1
+            }
+        }
+    }
+}
+
+priv fn open_slot(mut w: World, owner: u64) -> u64 {
+    if owner == 2 { return 3 }
+    if owner == 1 { return 4 }
+    let from: u64 = if owner == 3 { 5 } else { 0 }
+    let count: u64 = if owner == 3 { wires_most(w.k) } else { threads_most(w.k) }
+    let oldest = from
+    let age: f64 = -1.0
+    for s in from..(from + count) {
+        if w.threads[s].on == 0 { return s }
+        if w.threads[s].age > age {
+            age = w.threads[s].age
+            oldest = s
+        }
+    }
+    oldest
+}
+
+pub fn fasten(mut w: World, t: Thread, might: f64, owner: u64) {
+    let n = toys_on(t)
+    let first = spot(w, t.node[0])
+    let amount = mend_for(w, t, might)
+    // A stitch in time.
+    let timely = false
+    if owner == 0 {
+        for j in 0..t.n {
+            let i = t.node[j]
+            if i < TOYS && ready(w, i) && ripeness(w, i) > 0.0 { timely = true }
+        }
+        if timely { in_time(mut w, t) }
+    }
+    let shape = if owner == 2 && !has(w.k, CARD) { S_NONE } else { shape_of(w, t) }
+    let slot: u64 = NONE
+    if t.n >= 2 {
+        slot = open_slot(mut w, owner)
+        w.threads[slot] = t
+        w.threads[slot].on = 2
+        w.threads[slot].owner = owner
+        w.threads[slot].shape = shape
+        w.threads[slot].life = link_life(w.k)
+        w.threads[slot].strength = link_strength(w.k) * (if owner == 0 { 1.0 } else { 0.6 }) * (1.0 + 0.12 * n.to_f64())
+        w.threads[slot].strain = 0.0
+        w.threads[slot].span = thread_len(w, t)
+        w.threads[slot].pull = 0.0
+        w.threads[slot].age = 0.0
+        w.threads[slot].pluck = 1.0
+        w.threads[slot].lead = NONE
+        for j in 0..t.n {
+            let i = t.node[j]
+            if i < TOYS {
+                if w.threads[slot].lead == NONE { w.threads[slot].lead = i }
+                w.threads[slot].tail = i
+            }
+        }
+        lay(mut w, slot)
+        relink(mut w)
+    }
+    let sum: f64 = 0.0
+    for j in 0..t.n {
+        let i = t.node[j]
+        if i < TOYS { sum += stitch(mut w, i, amount, owner) }
+        if i >= N_FOE && i < N_SEAM { sew_foe(mut w, i - N_FOE, amount) }
+    }
+    say(mut w, EV_PULL, first.x, first.y, n.to_f64(), owner)
+    if owner == 0 && sum > 0.0 { earn(mut w, sum * 0.05 + 1.0, first.x, first.y) }
+    if slot == NONE { return }
+    if owner == 0 && has(w.k, THROUGH) { haul(mut w, slot) }
+    if has(w.k, T_TWANG) && t.n >= 2 { twang(mut w, slot, might) }
+    if owner == 0 && has(w.k, L_EVERY) {
+        let all = true
+        for i in 0..TOYS {
+            if ready(w, i) && w.toys[i].link != slot + 1 { all = false }
+        }
+        if all && n >= 3 {
+            for i in 0..TOYS {
+                if ready(w, i) { w.toys[i].guard = upper(w.toys[i].guard, 3.0) }
+            }
+            say(mut w, EV_BLOCK, first.x, first.y, 3.0, 2)
+        }
+    }
+    if shape != S_NONE { cast(mut w, slot, shape, might) }
+}
+
+/// Mend one toy: wake it, close its tears, put the stuffing back.
+pub fn stitch(mut w: World, i: u64, amount: f64, owner: u64) -> f64 {
+    if w.toys[i].on == 0 || w.toys[i].state == 5 { return 0.0 }
+    if w.toys[i].state == 2 {
+        if owner == 1 && !has(w.k, FETCH) { return 0.0 }
+        wake(mut w, i)
+        return amount
+    }
+    let closed = w.toys[i].tears
+    for j in 0..closed {
+        if owner == 0 { scar(mut w, i, w.toys[i].tear_by[j]) }
+        if has(w.k, P_APPLI) { w.toys[i].wrath = lower(1.0, w.toys[i].wrath + 0.05) }
+    }
+    if closed > 0 && owner == 0 {
+        w.k.mends[i] += closed
+        say(mut w, EV_BARK, w.toys[i].x, w.toys[i].y, 1.0, i)
+    }
+    w.toys[i].tears = 0
+    w.toys[i].ache = 0.0
+    mend(mut w, i, amount, true)
+}
+
+priv fn scar(mut w: World, i: u64, cause: u64) {
+    w.k.scars[i] += 1
+    w.k.scars_all[i] += 1
+    w.k.hurt_by[i * 8 + cause] += 1
+    if w.toys[i].seams < 6 { w.toys[i].seams += 1 }
+    say(mut w, EV_SCAR, w.toys[i].x, w.toys[i].y, cause.to_f64(), i)
+}
+
+pub fn in_time(mut w: World, t: Thread) {
+    w.k.timely += 1
+    if has(w.k, TIMELY) { w.spool = lower(w.spool_max, w.spool + stroke_cost(w, t, 0.0)) }
+    gain_quilt(mut w, 6.0)
+    let sx: f64 = 0.0
+    let sy: f64 = 0.0
+    for j in 0..t.n {
+        let i = t.node[j]
+        if i >= TOYS || ripeness(w, i) <= 0.0 { continue }
+        w.toys[i].guard = 1.2
+        sx = w.toys[i].x
+        sy = w.toys[i].y
+        if sewn(w.k, i, M_STAR) { burst(mut w, sx, sy, 2.4, strike(w.k, i) * 3.0, i) }
+        if has(w.k, GOLDEYE) {
+            for f in 0..FOES {
+                let e = w.foes[f]
+                if e.on == 1 && e.state == 1 && mag(e.tx - sx, e.ty - sy) < e.tr + 1.0 && e.kind < 16 {
+                    w.foes[f].state = 2
+                    w.foes[f].t = 2.5
+                    w.foes[f].down = 2.5
+                }
+            }
+        }
+    }
+    say(mut w, EV_TIMELY, sx, sy, 0.0, 0)
+    if has(w.k, NINE) {
+        for i in 0..TOYS {
+            if ready(w, i) { let _ = mend(mut w, i, mend_power(w.k) * 0.5, true) }
+        }
+    }
+}
+
+priv fn haul(mut w: World, slot: u64) {
+    let t = w.threads[slot]
+    let n = toys_on(t)
+    if n < 2 { return }
+    let cx: f64 = 0.0
+    let cy: f64 = 0.0
+    for j in 0..t.n {
+        if t.node[j] < TOYS {
+            cx += w.toys[t.node[j]].x / n.to_f64()
+            cy += w.toys[t.node[j]].y / n.to_f64()
+        }
+    }
+    for j in 0..t.n {
+        let i = t.node[j]
+        if i >= TOYS { continue }
+        w.toys[i].vx += (cx - w.toys[i].x) * 2.4
+        w.toys[i].vy += (cy - w.toys[i].y) * 2.4
+    }
+    for f in 0..FOES {
+        if w.foes[f].on == 0 || w.foes[f].state == 6 { continue }
+        let d = off_line(w, t, w.foes[f].x, w.foes[f].y)
+        if d < 1.1 {
+            shove(mut w, f, w.foes[f].x - cx, w.foes[f].y - cy, 5.0)
+            hurt_foe(mut w, f, mend_power(w.k) * 0.4, NONE)
+        }
+    }
+}
+
+pub fn twang(mut w: World, slot: u64, might: f64) {
+    let t = w.threads[slot]
+    w.threads[slot].pluck = 1.0
+    let harm = line_harm(w) * 1.6 * might
+    for f in 0..FOES {
+        if w.foes[f].on == 0 || w.foes[f].state == 6 { continue }
+        if off_line(w, t, w.foes[f].x, w.foes[f].y) < 0.7 + w.foes[f].r {
+            hurt_foe(mut w, f, harm, NONE)
+            w.foes[f].down = upper(w.foes[f].down, 0.35)
+            say(mut w, EV_ZAP, w.foes[f].x, w.foes[f].y, harm, slot)
+        }
+    }
+}
+
+/// What a thread does to things that run into it. Grows with needle and claws.
+pub fn line_harm(w: World) -> f64 {
+    11.0 * std.f64.pow(1.22, rank(w.k, CLAWS) * 0.6 + rank(w.k, SHARP) * 0.6)
+}
+
+pub fn tripwire(mut w: World, t: Thread) {
+    let slot = open_slot(mut w, 3)
+    w.threads[slot] = t
+    w.threads[slot].on = 2
+    w.threads[slot].owner = 3
+    w.threads[slot].life = if has(w.k, T_PIANO) { 50.0 } else { 25.0 }
+    w.threads[slot].strength = link_strength(w.k) * 1.6
+    w.threads[slot].span = thread_len(w, t)
+    w.threads[slot].pluck = 1.0
+    w.threads[slot].trips = 0
+    lay(mut w, slot)
+    let a = spot(w, t.node[0])
+    say(mut w, EV_PULL, a.x, a.y, 0.0, 3)
+    if has(w.k, T_TWANG) { twang(mut w, slot, 1.0) }
+}
+
+/// A closed or straight thread does something the moment it is tight.
+pub fn cast(mut w: World, slot: u64, shape: u64, might: f64) {
+    let t = w.threads[slot]
+    w.k.shapes[shape] += 1
+    let cx: f64 = 0.0
+    let cy: f64 = 0.0
+    let n = upper(1.0, toys_on(t).to_f64())
+    for j in 0..t.n {
+        if t.node[j] < TOYS {
+            cx += w.toys[t.node[j]].x / n
+            cy += w.toys[t.node[j]].y / n
+        }
+    }
+    say(mut w, EV_SHAPE, cx, cy, n, shape)
+    if t.closed == 1 {
+        // Anything caught inside is held.
+        for f in 0..FOES {
+            if w.foes[f].on == 0 || w.foes[f].state == 6 || !inside(w, t, w.foes[f].x, w.foes[f].y) { continue }
+            w.foes[f].root = if has(w.k, DRAW) { 4.0 } else { 2.0 }
+            hurt_foe(mut w, f, mend_power(w.k) * might * (if has(w.k, DRAW) { 1.6 } else { 0.8 }), NONE)
+        }
+    }
+    if shape == S_STAR {
+        // Everything in the attic stops to look at a star.
+        for f in 0..FOES {
+            if w.foes[f].on == 1 && w.foes[f].state != 6 && w.foes[f].kind < 16 { w.foes[f].root = upper(w.foes[f].root, 2.0) }
+        }
+    }
+    let shield = if has(w.k, TENT) { 0.4 } else { 0.25 }
+    for i in 0..TOYS {
+        if !ready(w, i) { continue }
+        let on = w.toys[i].link == slot + 1
+        if shape == S_RUN && on { w.toys[i].haste = 6.0 }
+        if shape == S_TENT && (on || (has(w.k, TENT) && inside(w, t, w.toys[i].x, w.toys[i].y))) {
+            w.toys[i].shield = upper(w.toys[i].shield, w.toys[i].max * shield * might)
+            w.toys[i].shield_t = 7.0
+        }
+        if shape == S_LOOP && on {
+            w.toys[i].state = 3
+            w.toys[i].t = if has(w.k, HOOP) { 3.6 } else { 2.2 }
+            w.toys[i].lx = cx
+            w.toys[i].ly = cy
+            w.toys[i].timer = 0.0
+        }
+        if (shape == S_BOW || shape == S_STAR) && on {
+            let harm = (strike(w.k, i) * 1.8 + mend_power(w.k) * 0.6) * might
+            let wide: f64 = if shape == S_STAR { 3.2 } else { 2.2 }
+            burst(mut w, w.toys[i].x, w.toys[i].y, wide, harm * (if shape == S_STAR { 1.7 } else { 1.0 }), i)
+            if has(w.k, WHEEL) { w.toys[i].timer = 0.6 }
+        }
+    }
+}
+
+// ---- Rope ---------------------------------------------------------------
+
+/// Lay the points of a thread along its nodes.
+pub fn lay(mut w: World, slot: u64) {
+    let t = w.threads[slot]
+    let segs = t.n - 1 + t.closed + (if slot == DRAWN && t.closed == 0 { 1 } else { 0 })
+    let base = slot * ROPE
+    let old = t.points
+    for s in 0..segs {
+        let a = spot(w, t.node[s])
+        let b = if s == t.n - 1 && t.closed == 0 { Spot { x: w.draw_x, y: w.draw_y, z: 0.9, ok: true } } else { spot(w, t.node[(s + 1) % t.n]) }
+        for j in 0..STRIDE {
+            let p = base + s * STRIDE + j
+            // Keep points that are already moving when a stroke grows.
+            if slot == DRAWN && s * STRIDE + j + STRIDE < old { continue }
+            let u = j.to_f64() / STRIDE.to_f64()
+            w.px[p] = mix(a.x, b.x, u)
+            w.py[p] = mix(a.y, b.y, u)
+            w.pz[p] = mix(a.z, b.z, u) + (u * PI).sin() * 0.25
+            w.qx[p] = w.px[p]
+            w.qy[p] = w.py[p]
+            w.qz[p] = w.pz[p]
+        }
+        if s + 1 == segs {
+            let p = base + segs * STRIDE
+            w.px[p] = b.x
+            w.py[p] = b.y
+            w.pz[p] = b.z
+            w.qx[p] = b.x
+            w.qy[p] = b.y
+            w.qz[p] = b.z
+        }
+    }
+    w.threads[slot].points = if segs == 0 { 0 } else { segs * STRIDE + 1 }
+}
+
+priv fn pin(mut w: World, p: u64, s: Spot) {
+    w.px[p] = s.x
+    w.py[p] = s.y
+    w.pz[p] = s.z
+    w.qx[p] = s.x
+    w.qy[p] = s.y
+    w.qz[p] = s.z
+}
+
+/// One Verlet step for one thread, pinned wherever it passes through a toy.
+pub fn swing(mut w: World, slot: u64, dt: f64) {
+    let t = w.threads[slot]
+    if t.on == 0 || t.points < 2 { return }
+    let base = slot * ROPE
+    let segs = (t.points - 1) / STRIDE
+    let slack: f64 = if t.on == 1 { 1.1 } else { mix(1.16, 0.99, bound(t.pull, 0.0, 1.0)) }
+    let ring = if t.on == 2 { t.pluck * 0.09 } else { 0.0 }
+    for p in base..(base + t.points) {
+        if (p - base) % STRIDE == 0 { continue }
+        let vx = (w.px[p] - w.qx[p]) * 0.93 - w.gust * 0.0016
+        let vy = (w.py[p] - w.qy[p]) * 0.93
+        let vz = (w.pz[p] - w.qz[p]) * 0.93 - 11.0 * dt * dt
+        w.qx[p] = w.px[p]
+        w.qy[p] = w.py[p]
+        w.qz[p] = w.pz[p]
+        w.px[p] += vx
+        w.py[p] += vy
+        let phase = (p - base).to_f64() * 1.9 + t.age * 95.0
+        w.pz[p] = upper(0.06, w.pz[p] + vz + ring * phase.sin())
+    }
+    for s in 0..(segs + 1) {
+        let spot_at = if s == segs && t.on == 1 && t.closed == 0 { Spot { x: w.draw_x, y: w.draw_y, z: 0.9, ok: true } } else { spot(w, t.node[s % t.n]) }
+        pin(mut w, base + s * STRIDE, spot_at)
+    }
+    for s in 0..segs {
+        let a = base + s * STRIDE
+        let b = a + STRIDE
+        let rest = slack * (sq(w.px[a] - w.px[b]) + sq(w.py[a] - w.py[b]) + sq(w.pz[a] - w.pz[b])).sqrt() / STRIDE.to_f64()
+        for _round in 0..4u64 {
+            for p in a..b {
+                let dx = w.px[p + 1] - w.px[p]
+                let dy = w.py[p + 1] - w.py[p]
+                let dz = w.pz[p + 1] - w.pz[p]
+                let d = upper(0.0001, (dx * dx + dy * dy + dz * dz).sqrt())
+                let push = (d - rest) / d * 0.5
+                if p > a {
+                    w.px[p] += dx * push
+                    w.py[p] += dy * push
+                    w.pz[p] += dz * push
+                }
+                if p + 1 < b {
+                    w.px[p + 1] -= dx * push
+                    w.py[p + 1] -= dy * push
+                    w.pz[p + 1] -= dz * push
+                }
+            }
+        }
+    }
+}
+
+pub fn loosen(mut w: World, slot: u64) {
+    w.threads[slot].on = 0
+    w.threads[slot].n = 0
+    w.threads[slot].points = 0
+    relink(mut w)
+}
+
+pub fn snap(mut w: World, slot: u64) {
+    if found(w.k, FIND_RETIE) && w.k.mode != 1 && w.retied != w.wave + 1 && w.threads[slot].owner != 3 {
+        // Once a wave, a snapped thread thinks better of it.
+        w.retied = w.wave + 1
+        w.threads[slot].strain = 0.0
+        w.threads[slot].age = 0.0
+        w.threads[slot].pluck = 1.0
+        let at = spot(w, w.threads[slot].node[0])
+        say(mut w, EV_SHAPE, at.x, at.y, 0.0, 7)
+        return
+    }
+    let t = w.threads[slot]
+    if t.on != 2 { return }
+    w.k.snaps += 1
+    let mid = slot * ROPE + t.points / 2
+    say(mut w, EV_SNAP, w.px[mid], w.py[mid], t.n.to_f64(), slot)
+    loosen(mut w, slot)
+    if has(w.k, FRENCH) {
+        for j in 0..t.n {
+            let s = spot(w, t.node[j])
+            burst(mut w, s.x, s.y, 1.9, line_harm(w) * 2.0, NONE)
+        }
+    }
+    if has(w.k, T_ELASTIC) && t.stored > 0.0 {
+        for f in 0..FOES {
+            if w.foes[f].on == 1 && w.foes[f].state != 6 && off_line(w, t, w.foes[f].x, w.foes[f].y) < 2.5 {
+                hurt_foe(mut w, f, t.stored * 1.5, NONE)
+            }
+        }
+    }
+}
+
+pub fn threads_step(mut w: World, dt: f64) {
+    for s in 0..DRAWN {
+        if w.threads[s].on != 2 { continue }
+        w.threads[s].age += dt
+        w.threads[s].pull = lower(1.0, w.threads[s].pull + dt * 6.0)
+        w.threads[s].pluck = w.threads[s].pluck * (1.0 - 4.0 * dt)
+        w.threads[s].life -= dt
+        let t = w.threads[s]
+        // Lose whoever has gone, and give up when too few are left.
+        let whole = true
+        for j in 0..t.n {
+            if !spot(w, t.node[j]).ok { whole = false }
+        }
+        if !whole {
+            let keep: u64 = 0
+            for j in 0..t.n {
+                if spot(w, t.node[j]).ok {
+                    w.threads[s].node[keep] = t.node[j]
+                    keep += 1
+                }
+            }
+            w.threads[s].n = keep
+            if keep < 3 { w.threads[s].closed = 0 }
+            if keep < 2 {
+                loosen(mut w, s)
+                continue
+            }
+            lay(mut w, s)
+            relink(mut w)
+        }
+        if w.threads[s].life <= 0.0 {
+            loosen(mut w, s)
+            continue
+        }
+        // Stretching a thread frays it.
+        let len = thread_len(w, w.threads[s])
+        let far = t.span * 1.5 + 2.5
+        if len > far && t.owner != 3 { w.threads[s].strain += (len - far) * link_strength(w.k) * 0.2 * dt }
+        if w.threads[s].strain > w.threads[s].strength {
+            snap(mut w, s)
+            continue
+        }
+        w.threads[s].beat += dt
+        if has(w.k, L_PULSE) && t.owner != 3 && w.threads[s].beat >= 2.0 {
+            w.threads[s].beat = 0.0
+            w.threads[s].pluck = 0.6
+            for j in 0..t.n {
+                let i = t.node[j]
+                if i < TOYS && ready(w, i) { let _ = mend(mut w, i, mend_power(w.k) * 0.28, false) }
+            }
+            if has(w.k, L_ZAP) { twang(mut w, s, 0.7) }
+            say(mut w, EV_MEND, 0.0, 0.0, 0.0, NODES + s)
+        }
+        if has(w.k, T_LOOM) && w.threads[s].beat >= 3.0 && !has(w.k, L_PULSE) {
+            w.threads[s].beat = 0.0
+            twang(mut w, s, 0.8)
+        }
+        if t.owner == 3 || has(w.k, T_WIRE) || has(w.k, T_BARB) { catch_foes(mut w, s) }
+    }
+}
+
+priv fn catch_foes(mut w: World, s: u64) {
+    let t = w.threads[s]
+    let caught: u64 = 0
+    let last: u64 = NONE
+    for f in 0..FOES {
+        let e = w.foes[f]
+        if e.on == 0 || e.state == 6 || e.state == 4 { continue }
+        if off_line(w, t, e.x, e.y) > 0.25 + e.r * 0.5 { continue }
+        caught += 1
+        if has(w.k, T_STATIC) && last != NONE && e.trip <= 0.0 {
+            hurt_foe(mut w, f, line_harm(w) * 0.8, NONE)
+            hurt_foe(mut w, last, line_harm(w) * 0.8, NONE)
+            say(mut w, EV_ZAP, e.x, e.y, last.to_f64(), f)
+        }
+        last = f
+        if e.trip > 0.0 { continue }
+        w.foes[f].trip = 0.9
+        w.threads[s].pluck = 0.5
+        let harm = line_harm(w)
+        if has(w.k, T_BARB) { w.foes[f].slow = 2.5 }
+        if t.owner == 3 && e.kind < 16 {
+            w.foes[f].down = if has(w.k, T_SNARE) { 2.4 } else { 1.3 }
+            w.foes[f].state = 2
+            w.foes[f].t = 0.6
+            w.threads[s].strain += harm * 0.25 + 6.0
+            harm = harm * 1.8
+            say(mut w, EV_TRIP, e.x, e.y, 0.0, f)
+        }
+        if has(w.k, T_WIRE) || t.owner == 3 { hurt_foe(mut w, f, harm, NONE) }
+        for o in 0..DRAWN {
+            if !has(w.k, T_CRADLE) || o == s || w.threads[o].on != 2 { continue }
+            if off_line(w, w.threads[o], e.x, e.y) < 0.9 { hurt_foe(mut w, f, harm * 2.5, NONE) }
+        }
+    }
+}
+
+/// Is this node already on the thread?
+pub fn threaded(t: Thread, node: u64) -> bool {
+    for j in 0..t.n {
+        if t.node[j] == node { return true }
+    }
+    false
+}

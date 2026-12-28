@@ -1,0 +1,275 @@
+namespace sim
+
+// The promises the rules make, checked one at a time.
+
+priv fn fresh(seed: u32) -> World {
+    let w = World {}
+    new_game(mut w, seed)
+    w
+}
+
+priv fn rich() -> Keep {
+    let w = fresh(3)
+    w.k.best = 25
+    w.k.reach = 25
+    w.k.fluff = 1.0e9
+    w.k.earned_all = 1.0e9
+    w.k
+}
+
+test "a new game is a sane game" {
+    let w = fresh(1)
+    assert sane(w.k)
+    assert standing(w) == 2
+    assert w.toys[REGINALD].tears > 0
+}
+
+test "a bitwise and binds before the comparison" {
+    let revived: u64 = 4
+    assert revived & 1 == 0
+    assert revived & 4 != 0
+}
+
+test "pulling a thread through two toys mends them both" {
+    let w = fresh(5)
+    w.toys[REGINALD].hp = 20.0
+    w.toys[CORDUROY].hp = 20.0
+    let spool = w.spool
+    assert command(mut w, 1, REGINALD, 0, 0)
+    let _ = command(mut w, 2, CORDUROY, 0, 0)
+    let _ = command(mut w, 3, 0, 0, 0)
+    assert w.spool < spool
+    run_on(mut w, 40)
+    assert w.toys[REGINALD].hp > 25.0
+    assert w.toys[CORDUROY].hp > 25.0
+    assert w.toys[REGINALD].link > 0
+    assert w.toys[REGINALD].link == w.toys[CORDUROY].link
+}
+
+test "dropping a thread gives it all back" {
+    let w = fresh(5)
+    let spool = w.spool
+    let _ = command(mut w, 1, 0, 0, 0)
+    let _ = command(mut w, 2, 1, 0, 0)
+    let _ = command(mut w, 4, 0, 0, 0)
+    assert w.spool >= spool - 0.001
+}
+
+test "nothing can be bought without the stuffing for it" {
+    let w = fresh(2)
+    assert !sew(mut w.k, SHARP)
+    w.k.fluff = price(w.k, SHARP)
+    w.k.earned_all = w.k.fluff
+    assert sew(mut w.k, SHARP)
+    assert w.k.fluff == 0.0
+    assert w.k.patch[SHARP] == 1
+}
+
+test "either or patches swap for nothing and never both" {
+    let k = rich()
+    k.patch[CHAINS] = 1
+    let had = k.fluff
+    assert refusal(k, BACKST) == 4
+    assert !sew(mut k, BACKST)
+    assert turn_over(mut k, BACKST)
+    assert k.patch[CHAINS] == 0
+    assert k.patch[BACKST] == 1
+    assert k.fluff == had
+    k.patch[CHAINS] = 1
+    assert !sane(k)
+}
+
+test "every fork points back at its other half and costs the same" {
+    let pairs: u64 = 0
+    for id in 0..PATCHES {
+        let o = BOOK[id].fork
+        if o < PATCHES {
+            pairs += 1
+            assert BOOK[o].fork == id
+            assert BOOK[o].cost == BOOK[id].cost
+            assert BOOK[o].night == BOOK[id].night
+        }
+    }
+    assert pairs == 28
+}
+
+test "one pattern shuts the others until it is unpicked" {
+    let k = rich()
+    k.patch[TUCK] = 1
+    assert sew(mut k, 50)
+    assert k.pattern == 1
+    assert refusal(k, 60) == 2
+    let paid = BOOK[50].cost
+    let before = k.fluff
+    assert unpick(mut k)
+    assert k.pattern == 0
+    assert k.fluff == before + (paid * 0.7).floor()
+    assert refusal(k, 60) == 0
+}
+
+test "good scissors give everything back" {
+    let k = rich()
+    k.patch[H_SCISS] = 1
+    let before = k.fluff
+    assert sew(mut k, 50)
+    assert unpick(mut k)
+    assert k.fluff == before
+}
+
+test "a lost night keeps its stuffing and makes the army cross" {
+    let w = fresh(8)
+    w.k.fluff = 40.0
+    lose(mut w)
+    assert w.k.fluff == 40.0
+    assert w.k.cross == 1
+    for n in 0..20 { lose(mut w) }
+    assert w.k.cross == 10
+    w.phase = 1
+    win(mut w)
+    assert w.k.cross == 0
+}
+
+test "time away pays, but less and less, and never past twelve hours" {
+    let k = rich()
+    assert away(k, 30.0) == 0.0
+    assert away(k, -5.0) == 0.0
+    let hour = away(k, 3600.0)
+    let day = away(k, 86400.0)
+    assert hour > 0.0
+    assert day > hour
+    assert day < hour * 12.0
+    assert away(k, 43200.0) == day
+    assert day <= night_income(k) * 6.0
+}
+
+test "broken saves are refused" {
+    let k = rich()
+    assert sane(k)
+    let a = k
+    a.fluff = 0.0 - 1.0
+    assert !sane(a)
+    let b = k
+    b.slot[KNIT] = 4
+    assert !sane(b)
+    let c = k
+    c.slot[CORDUROY] = c.slot[REGINALD]
+    assert !sane(c)
+    let d = k
+    d.patch[SHARP] = 100000
+    assert !sane(d)
+    let e = k
+    e.ended = 0
+    e.mode = 3
+    assert !sane(e)
+    let g = k
+    g.graft[REGINALD] = REGINALD
+    assert !sane(g)
+}
+
+test "the last night can only be mended" {
+    let w = fresh(4)
+    w.k.best = NIGHTS
+    w.k.night = NIGHTS - 1
+    w.k.mode = 1
+    start_night(mut w)
+    run_on(mut w, 1200)
+    w.foes[w.boss].hp = 1.0
+    run_on(mut w, 60)
+    assert w.foes[w.boss].on == 1
+    assert w.k.ended == 0
+    run_on(mut w, 3600)
+    assert w.stage == 1
+    assert w.spool == 0.0
+    let _ = command(mut w, 1, REGINALD, 0, 0)
+    let _ = command(mut w, 1, CORDUROY, 0, 0)
+    run_on(mut w, 10)
+    assert w.stage == 2
+}
+
+test "the same seed plays the same night" (seed: u64) {
+    let a = fresh(seed.to_u32() + 1)
+    let b = fresh(seed.to_u32() + 1)
+    run_on(mut a, 900)
+    run_on(mut b, 900)
+    assert a.k.fluff == b.k.fluff
+    assert a.toys[0].hp == b.toys[0].hp
+    assert a.toys[0].x == b.toys[0].x
+}
+
+test "washing does not calm a cross army down" {
+    let w = fresh(8)
+    w.k.best = 8
+    w.k.night = 8
+    w.k.reach = 8
+    start_night(mut w)
+    for n in 0..3 { lose(mut w) }
+    w.phase = 4
+    assert hang_out(mut w, 6)
+    assert w.k.cross == 3
+}
+
+test "a star is only a bow until night twenty-one" {
+    let k = rich()
+    k.mode = 0
+    k.best = LEARN_STAR - 1
+    assert shape_known(k, S_BOW)
+    assert !shape_known(k, S_STAR)
+    k.best = LEARN_STAR
+    assert shape_known(k, S_STAR)
+}
+
+test "nothing waits off the edge of the floor where toys can't reach" {
+    let w = fresh(5)
+    w.k.night = 7
+    w.k.best = 7
+    start_night(mut w)
+    run_on(mut w, 200)
+    for f in 0..FOES { w.foes[f] = Foe {} }
+    let f = hatch(mut w, F_DRIP, FIELD_W + 0.6, 5.0)
+    w.toys[REGINALD].x = 18.0
+    w.toys[REGINALD].y = 5.0
+    w.foes[f].hp = 1.0e9
+    run_on(mut w, 240)
+    assert w.foes[f].x < FIELD_W - 1.0
+}
+
+test "only a few pests get at one toy at once" {
+    let w = fresh(5)
+    w.k.night = 7
+    w.k.best = 7
+    start_night(mut w)
+    run_on(mut w, 200)
+    for f in 0..FOES { w.foes[f] = Foe {} }
+    for n in 0..12 { let f = hatch(mut w, F_MOTH, 14.0, 2.0 + 0.5 * n.to_f64())
+        w.foes[f].hp = 1.0e9 }
+    run_on(mut w, 420)
+    let near: u64 = 0
+    for f in 0..FOES {
+        if w.foes[f].on == 1 && w.foes[f].target == REGINALD && mag(w.foes[f].x - w.toys[REGINALD].x, w.foes[f].y - w.toys[REGINALD].y) < w.foes[f].r + 1.0 { near += 1 }
+    }
+    assert near <= SLOTS + 1
+}
+
+test "a fourth wash's find takes one won night to come out" {
+    let k = rich()
+    k.washes = FIND_ALL
+    k.won = 0
+    assert !found(k, FIND_ALL)
+    assert found(k, FIND_BOUNCE)
+    k.won = 1
+    assert found(k, FIND_ALL)
+    assert !found(k, FIND_RETIE)
+}
+
+test "a clean thread costs nothing, once a wave" {
+    let w = fresh(5)
+    w.k.washes = FIND_CRISP
+    run_on(mut w, 200)
+    assert crisp(w)
+    let before = w.spool
+    let _ = command(mut w, 1, REGINALD, 0, 0)
+    let _ = command(mut w, 2, CORDUROY, 0, 0)
+    let _ = command(mut w, 3, 0, 0, 0)
+    assert w.spool >= before - 0.01
+    assert !crisp(w)
+}

@@ -1,0 +1,407 @@
+namespace sim
+
+// Everything the page can call. One World, allocated by the host; commands
+// return 1 when they did something. No imports: the module is freestanding.
+
+pub const ACT_BEGIN: u64 = 1
+pub const ACT_NODE: u64 = 2
+pub const ACT_PULL: u64 = 3
+pub const ACT_DROP: u64 = 4
+pub const ACT_BUY: u64 = 5
+pub const ACT_QUILT: u64 = 6
+pub const ACT_STATION: u64 = 7
+pub const ACT_TEMPER: u64 = 8
+pub const ACT_GRAFT: u64 = 9
+pub const ACT_WASH: u64 = 10
+pub const ACT_EMBROIDER: u64 = 11
+pub const ACT_HANG: u64 = 12
+pub const ACT_NIGHT: u64 = 13
+pub const ACT_AUTO: u64 = 14
+pub const ACT_DREAM: u64 = 15
+pub const ACT_DRAFT: u64 = 16
+pub const ACT_TAKE: u64 = 17
+pub const ACT_LEAVE: u64 = 18
+pub const ACT_UNPICK: u64 = 19
+pub const ACT_ASSIST: u64 = 20
+pub const ACT_ONWARD: u64 = 21
+pub const ACT_WAKE_UP: u64 = 22
+pub const ACT_UNGRAFT: u64 = 23
+pub const ACT_LOOK: u64 = 24
+pub const ACT_TURN: u64 = 25
+
+@export("game_size")
+pub fn game_size() -> u32 { std.mem.size_of<World>().to_u32() }
+
+@export("game_keep_size")
+pub fn game_keep_size() -> u32 { std.mem.size_of<Keep>().to_u32() }
+
+@export("game_new")
+pub fn game_new(mut w: World, seed: u32) { new_game(mut w, seed) }
+
+pub fn new_game(mut w: World, seed: u32) {
+    w.k = Keep { seed: seed.to_u64() }
+    w.luck = seed.to_u64() % 2147483646 + 1
+    for i in [REGINALD, CORDUROY] {
+        w.k.owned[i] = 1
+        w.k.joined[i] = 1
+    }
+    w.k.slot[REGINALD] = 7
+    w.k.slot[CORDUROY] = 1
+    start_night(mut w)
+    // The first thing anyone sees is a brave bear with a hole in him.
+    w.toys[REGINALD].x = 8.4
+    w.toys[REGINALD].y = 5.6
+    w.toys[REGINALD].hp = w.toys[REGINALD].max * 0.42
+    w.toys[REGINALD].tears = 2
+    w.toys[CORDUROY].x = 5.2
+    w.toys[CORDUROY].y = 4.6
+    w.toys[CORDUROY].hp = w.toys[CORDUROY].max * 0.8
+    w.toys[CORDUROY].tears = 1
+}
+
+@export("game_load")
+pub fn game_load(mut w: World, k: Keep) -> u32 {
+    if !sane(k) { return 0 }
+    w.k = k
+    w.luck = (k.seed * 31 + k.strokes * 7 + 17) % 2147483646 + 1
+    if w.k.mode == 3 {
+        w.k.mode = 2
+        w.k.night = NIGHTS - 1
+    }
+    start_night(mut w)
+    1
+}
+
+@export("game_sane")
+pub fn game_sane(k: Keep) -> u32 { if sane(k) { 1 } else { 0 } }
+
+@export("game_away")
+pub fn game_away(mut w: World, seconds: f64) -> f64 {
+    let got = away(w.k, seconds)
+    w.k.fluff += got
+    w.k.earned += got
+    w.k.earned_all += got
+    got
+}
+
+priv fn thimble_step(mut w: World, dt: f64) {
+    // She runs to wherever the needle is, and home again when it's quiet.
+    let gx: f64 = 3.6
+    let gy: f64 = 6.9
+    let d = w.threads[DRAWN]
+    if d.on == 1 && d.n > 0 {
+        let s = spot(w, d.node[d.n - 1])
+        gx = s.x - 0.75
+        gy = s.y + 0.55
+        w.twork = 1.6
+    } else if w.twork > 0.0 {
+        gx = w.tx
+        gy = w.ty
+        w.twork -= dt
+    }
+    let dx = gx - w.tx
+    let dy = gy - w.ty
+    let gap = mag(dx, dy)
+    let pace = if d.on == 1 { 7.0 + gap * 5.0 } else { 4.2 }
+    if gap > 0.12 {
+        let go = lower(gap, pace * dt)
+        w.tx += dx / gap * go
+        w.ty += dy / gap * go
+        w.tspeed = mix(w.tspeed, pace, 0.3)
+        w.tface = turn(w.tface, std.f64.atan2(dy, dx), dt * 16.0)
+    } else {
+        w.tspeed = mix(w.tspeed, 0.0, 0.3)
+        w.tface = turn(w.tface, 0.4, dt * 5.0)
+    }
+}
+
+pub fn step(mut w: World) {
+    let drawing = w.threads[DRAWN].on == 1 && w.stage < 1
+    w.slow = mix(w.slow, if drawing { draw_pace(w.k) } else { 1.0 }, 0.16)
+    let dt = DT * w.slow
+    if w.phase == 4 || w.phase == 5 || w.phase == 6 {
+        w.phase_t += DT
+        return
+    }
+    w.k.clock += DT
+    w.tap_cool = fade(w.tap_cool, DT)
+    w.combo_t = fade(w.combo_t, dt)
+    if w.combo_t <= 0.0 { w.combo = 0 }
+    w.spool_max = spool_cap(w.k)
+    if w.stage != 1 { w.spool = lower(w.spool_max, w.spool + spool_rate(w.k) * dt) }
+    thimble_step(mut w, DT)
+    night_step(mut w, dt)
+    if w.phase == 4 || w.phase == 5 || w.phase == 6 { return }
+    toys_step(mut w, dt)
+    cough_up(mut w, dt)
+    foes_step(mut w, dt)
+    shots_step(mut w, dt)
+    threads_step(mut w, dt)
+    mice_step(mut w, dt)
+    treadle_step(mut w, dt)
+    scraps_step(mut w, dt)
+    big_step(mut w, dt)
+    friends_step(mut w, dt)
+    if w.k.mode == 3 && w.k.dream == 4 {
+        for i in 0..TOYS { soak(mut w, i, 0.5) }
+    }
+    if has(w.k, H_MUSCLE) { habit(mut w) }
+    for s in 0..THREADS { swing(mut w, s, if s == DRAWN { DT } else { lower(DT, dt * 1.6) }) }
+    if w.threads[DRAWN].on == 1 { weigh(mut w) }
+}
+
+/// Muscle Memory: top up ranks that cost less than an eighth of the purse.
+priv fn habit(mut w: World) {
+    for id in [FIRM, CLAWS, SHARP, WAX] {
+        if w.k.patch[id] > 0 && refusal(w.k, id) == 0 && price(w.k, id) * 8.0 < w.k.fluff {
+            if sew(mut w.k, id) { fitted(mut w, id) }
+        }
+    }
+}
+
+/// Make a new patch felt at once.
+priv fn fitted(mut w: World, id: u64) {
+    if id == ROOM1 || id == ROOM2 || id == ROOM3 || id == ROOM4 || id == H_TREE { refill(mut w.k) }
+    for i in 0..TOYS {
+        if i != w.lost_toy { place(mut w, i, false) }
+    }
+    relink(mut w)
+    if id == SPOOL || id == L_LONG || id == H_THREAD { w.spool = spool_cap(w.k) }
+    say(mut w, EV_BUY, 0.0, 0.0, w.k.patch[id].to_f64(), id)
+}
+
+@export("game_step")
+pub fn game_step(mut w: World, ticks: u32) { run_on(mut w, ticks) }
+
+pub fn run_on(mut w: World, ticks: u32) {
+    let n: u64 = if ticks < 1200 { ticks.to_u64() } else { 1200 }
+    for _i in 0..n { step(mut w) }
+}
+
+/// Pointer input. stage 0 presses, 1 moves. Answers with the node touched.
+@export("game_point")
+pub fn game_point(mut w: World, x: f64, y: f64, slack: f64, stage: u32) -> u32 {
+    if !std.f64.is_finite(x) || !std.f64.is_finite(y) { return 999 }
+    let s = bound(slack, 0.0, 1.5)
+    if stage == 0 {
+        let node = node_near(w, x, y, s + 0.25)
+        if node == NONE { return 999 }
+        if w.stage == 1 || begin(mut w, node) {
+            if w.stage == 1 { let _ = begin(mut w, node) }
+            w.cursor = node
+            return node.to_u32()
+        }
+        return 999
+    }
+    if stage == 1 {
+        draw_to(mut w, x, y, s)
+        if w.stage == 1 {
+            let node = node_near(w, x, y, s)
+            if node != NONE { let _ = begin(mut w, node) }
+        }
+        let t = w.threads[DRAWN]
+        if t.on == 1 && t.n > 0 { w.cursor = t.node[t.n - 1] }
+    }
+    node_near(w, x, y, s).to_u32()
+}
+
+/// Keyboard and gamepad: hop to the nearest stitchable thing in a direction.
+@export("game_hop")
+pub fn game_hop(mut w: World, dx: f64, dy: f64) -> u32 {
+    let from = spot(w, w.cursor)
+    if !from.ok {
+        for i in 0..TOYS {
+            if spot(w, i).ok {
+                w.cursor = i
+                return i.to_u32()
+            }
+        }
+        return 999
+    }
+    let len = mag(dx, dy)
+    if len < 0.01 { return w.cursor.to_u32() }
+    let best: u64 = NONE
+    let low: f64 = 1.0e9
+    for node in 0..(N_SEAM + 5) {
+        if node == w.cursor || (node >= TOYS && node < N_ANCHOR) || (node >= N_ANCHOR + ANCHORS && node < N_FOE) { continue }
+        if node >= N_ANCHOR && node < N_FOE && (!knows(w.k, LEARN_WIRE) || w.stage >= 2) { continue }
+        if node >= N_FOE && node < N_SEAM {
+            if node >= N_FOE + FOES || !knows(w.k, LEARN_FOE) || w.threads[DRAWN].on == 0 || w.stage >= 2 { continue }
+            if w.foes[node - N_FOE].kind >= 16 { continue }
+        }
+        let s = spot(w, node)
+        if !s.ok { continue }
+        let ax = s.x - from.x
+        let ay = s.y - from.y
+        let d = upper(0.01, mag(ax, ay))
+        let along = (ax * dx + ay * dy) / (d * len)
+        if along < 0.35 { continue }
+        // While drawing, someone already on the thread is only worth a visit if nobody else is that way.
+        let been: f64 = if w.threads[DRAWN].on == 1 && node < TOYS && threaded(w.threads[DRAWN], node) { 5.0 } else { 0.0 }
+        let score = been + d * (1.0 + (1.0 - along) * 2.6) + (if node >= N_FOE && node < N_SEAM { 2.0 } else if node >= N_ANCHOR && node < N_FOE { 1.5 } else { 0.0 })
+        if score < low {
+            low = score
+            best = node
+        }
+    }
+    if best == NONE { return 999 }
+    w.cursor = best
+    if w.threads[DRAWN].on == 1 {
+        let s = spot(w, best)
+        draw_add(mut w, best)
+        w.draw_x = s.x
+        w.draw_y = s.y
+        let t = w.threads[DRAWN]
+        if t.n > 0 && t.closed == 0 { w.cursor = t.node[t.n - 1] }
+    }
+    w.cursor.to_u32()
+}
+
+@export("game_action")
+pub fn game_action(mut w: World, act: u32, a: u32, b: u32, c: u32) -> u32 {
+    let ok = command(mut w, act.to_u64(), a.to_u64(), b.to_u64(), c.to_u64())
+    if ok { 1 } else { 0 }
+}
+
+pub fn command(mut w: World, act: u64, a: u64, b: u64, c: u64) -> bool {
+    match act {
+        1 => begin(mut w, if a == 1000 { w.cursor } else { a }),
+        2 => {
+            if w.threads[DRAWN].on == 0 { return false }
+            draw_add(mut w, a)
+            true
+        },
+        3 => {
+            let had = w.threads[DRAWN].on == 1
+            pull(mut w)
+            had
+        },
+        4 => {
+            let_go(mut w)
+            true
+        },
+        5 => {
+            if !sew(mut w.k, a) { return false }
+            fitted(mut w, a)
+            true
+        },
+        6 => quilt_up(mut w),
+        7 => station(mut w, a, b),
+        8 => set_temper(mut w, a, b),
+        9 => graft(mut w, a, b, c),
+        10 => wash(mut w),
+        11 => embroider(mut w, a, b),
+        12 => hang_out(mut w, a),
+        13 => {
+            if w.k.mode != 0 && w.k.mode != 2 { return false }
+            if a > w.k.best || a >= NIGHTS || w.phase > 3 { return false }
+            w.k.night = a
+            start_night(mut w)
+            true
+        },
+        14 => {
+            w.k.auto_on = if a > 0 { 1 } else { 0 }
+            true
+        },
+        15 => start_dream(mut w, a),
+        16 => start_draft(mut w, a + 1),
+        17 => draft_take(mut w, a),
+        18 => {
+            if w.drafting == 1 {
+                draft_over(mut w)
+                start_night(mut w)
+                return true
+            }
+            if w.k.mode != 3 { return false }
+            w.k.mode = 2
+            w.k.night = NIGHTS - 1
+            start_night(mut w)
+            true
+        },
+        19 => {
+            if !unpick(mut w.k) { return false }
+            fitted(mut w, FIRM)
+            true
+        },
+        20 => {
+            if a > 2 { return false }
+            w.k.assist = a
+            fitted(mut w, FIRM)
+            true
+        },
+        21 => {
+            if w.phase != 2 { return false }
+            next_night(mut w)
+            true
+        },
+        22 => {
+            if w.phase != 6 { return false }
+            refill(mut w.k)
+            start_night(mut w)
+            true
+        },
+        23 => {
+            if a >= TOYS { return false }
+            if b == 1 { w.k.graft2[a] = NONE } else { w.k.graft[a] = NONE }
+            relink(mut w)
+            true
+        },
+        25 => {
+            if !turn_over(mut w.k, a) { return false }
+            fitted(mut w, a)
+            true
+        },
+        24 => {
+            w.cursor = a
+            true
+        },
+        _ => false,
+    }
+}
+
+@export("game_price")
+pub fn game_price(w: World, id: u32) -> f64 { if id < 102 { price(w.k, id.to_u64()) } else { 0.0 } }
+
+@export("game_refusal")
+pub fn game_refusal(w: World, id: u32) -> u32 { refusal(w.k, id.to_u64()).to_u32() }
+
+/// The number a patch moves, before (after = 0) or after buying it.
+@export("game_quote")
+pub fn game_quote(w: World, id: u32, after: u32) -> f64 {
+    if id >= 102 { return 0.0 }
+    let k = w.k
+    if after == 1 { k.patch[id.to_u64()] += 1 }
+    quote(k, BOOK[id.to_u64()].stat)
+}
+
+@export("game_stat")
+pub fn game_stat(w: World, which: u32, a: u32, b: u32) -> f64 {
+    let i = a.to_u64()
+    match which {
+        0 => quote(w.k, i),
+        1 => if i < TOYS { hold(w.k, i) } else { 0.0 },
+        2 => if i < TOYS { strike(w.k, i) } else { 0.0 },
+        3 => formation(w.k).to_f64(),
+        4 => floss_for(w.k).to_f64(),
+        5 => if can_wash(w.k) { 1.0 } else { 0.0 },
+        6 => if i < TOYS && motif_open(w.k, i, b.to_u64()) { motif_cost(w.k, i).to_f64() } else { 0.0 },
+        7 => graft_price(w.k).to_f64(),
+        8 => in_line(w.k).to_f64(),
+        9 => alive(w).to_f64(),
+        10 => night_income(w.k),
+        11 => if i < 102 { BOOK[i].night.to_f64() } else { 0.0 },
+        12 => if i < 102 { BOOK[i].need.to_f64() } else { 0.0 },
+        13 => if i < 102 { BOOK[i].coin.to_f64() } else { 0.0 },
+        14 => if i < 102 { BOOK[i].max.to_f64() } else { 0.0 },
+        15 => if i < 102 { BOOK[i].stat.to_f64() } else { 0.0 },
+        16 => if i < TOYS { sock_copies(w.k, NONE).to_f64() } else { 0.0 },
+        17 => if i < TOYS { ripeness(w, i) } else { 0.0 },
+        18 => if knows(w.k, i) { 1.0 } else { 0.0 },
+        19 => if i < TOYS { over_room(w, i) } else { 0.0 },
+        20 => lost_on(i).to_f64(),
+        21 => if i < 102 { BOOK[i].fork.to_f64() } else { 0.0 },
+        22 => suggest(w.k).to_f64(),
+        23 => keepsake(w.k).to_f64(),
+        _ => 0.0,
+    }
+}

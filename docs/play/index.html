@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>No Stuffing Left Behind</title>
+<meta name="description" content="A plush army fights by itself, badly. You have the needle. Draw one red thread through your toys, pull it tight, and mend them back together.">
+<meta name="theme-color" content="#1a1116">
+<link rel="icon" href="../media/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/averia-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="game.wasm" as="fetch" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <h1 class="sr">No Stuffing Left Behind</h1>
+  <canvas id="view" tabindex="0" aria-label="The attic. Drag from toy to toy to sew them together. With a keyboard, use the arrow keys to choose a toy and hold Space to draw thread."></canvas>
+  <div id="hud" hidden></div>
+  <div id="say" aria-live="polite"></div>
+  <div id="panel" hidden></div>
+  <div id="cover"><div class="cover-in"><p class="logo"><span>No Stuffing</span><span>Left Behind</span></p><p class="tag">They do the fighting. You do the sewing.</p><button id="start" class="btn big" disabled>Threading the needle…</button><p class="small" id="cover-note"></p></div></div>
+  <div id="live" class="sr" role="status"></div>
+</main>
+<noscript><p class="nojs">This game needs JavaScript and WebGL2.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+namespace sim
+
+// Mice, the treadle machine, offcuts and the Big Softy: help that never
+// quite replaces a good stroke.
+
+pub fn mice_most(k: Keep) -> u64 {
+    if k.mode == 3 && k.dream == 2 { return 0 }
+    if has(k, MOUSE2) { 3 } else if has(k, MOUSE1) { 1 } else { 0 }
+}
+
+pub fn mice_step(mut w: World, dt: f64) {
+    let most = mice_most(w.k)
+    for m in 0..3u64 {
+        if m >= most {
+            w.mice[m].on = 0
+            continue
+        }
+        if w.mice[m].on == 0 { w.mice[m] = Mouse { on: 1, x: 2.0, y: 4.5 + m.to_f64(), cool: 1.0 + m.to_f64() } }
+        mouse_step(mut w, m, dt)
+    }
+}
+
+priv fn mouse_step(mut w: World, m: u64, dt: f64) {
+    let me = w.mice[m]
+    w.mice[m].cool = fade(me.cool, dt)
+    let gx: f64 = 2.6
+    let gy: f64 = 3.6 + 1.8 * m.to_f64()
+    if w.phase == 1 && w.stage == 0 && w.big == 0 {
+        if me.target >= TOYS && me.cool <= 0.0 {
+            let worst: u64 = NONE
+            let low: f64 = 0.86
+            for i in 0..TOYS {
+                if w.toys[i].on == 0 || w.k.owned[i] == 0 || w.toys[i].state == 5 { continue }
+                if w.toys[i].state == 2 && !has(w.k, FETCH) { continue }
+                let busy = false
+                for o in 0..3u64 {
+                    if o != m && w.mice[o].on == 1 && w.mice[o].target == i { busy = true }
+                }
+                let share = w.toys[i].hp / w.toys[i].max - w.toys[i].tears.to_f64() * 0.04
+                if !busy && share < low {
+                    low = share
+                    worst = i
+                }
+            }
+            w.mice[m].target = worst
+        }
+        if me.target < TOYS {
+            gx = w.toys[me.target].x - 0.5
+            gy = w.toys[me.target].y + 0.35
+        }
+    } else { w.mice[m].target = NONE }
+    let dx = gx - me.x
+    let dy = gy - me.y
+    let d = mag(dx, dy)
+    let pace: f64 = if has(w.k, BOOTS) { 6.4 } else { 3.6 }
+    if d > 0.35 {
+        w.mice[m].x += dx / d * pace * dt
+        w.mice[m].y += dy / d * pace * dt
+        w.mice[m].face = turn(me.face, std.f64.atan2(dy, dx), dt * 12.0)
+        w.mice[m].speed = pace
+        w.mice[m].work = 0.0
+        return
+    }
+    w.mice[m].speed = 0.0
+    if me.target >= TOYS { return }
+    w.mice[m].work += dt * (if has(w.k, BOOTS) { 2.0 } else { 1.0 })
+    if w.mice[m].work < 0.9 { return }
+    let i = me.target
+    w.mice[m].work = 0.0
+    w.mice[m].target = NONE
+    w.mice[m].cool = mouse_rest(w.k)
+    let t = Thread { on: 1, n: 1 }
+    t.node[0] = i
+    if has(w.k, MICELINK) && w.toys[i].link == 0 {
+        let pal: u64 = NONE
+        let near: f64 = 5.0
+        for o in 0..TOYS {
+            if o == i || !ready(w, o) { continue }
+            let far = mag(w.toys[o].x - w.toys[i].x, w.toys[o].y - w.toys[i].y)
+            if far < near {
+                near = far
+                pal = o
+            }
+        }
+        if pal != NONE {
+            t.node[0] = pal
+            t.node[1] = i
+            t.n = 2
+        }
+    }
+    fasten(mut w, t, 0.6, 1)
+}
+
+/// The treadle runs the last seam again. Skill goes in; the machine repeats it.
+pub fn treadle_step(mut w: World, dt: f64) {
+    w.treadle_run = fade(w.treadle_run, dt)
+    if !has(w.k, TREADLE) || w.phase != 1 || w.k.seam_n < 2 || w.stage > 0 || w.big == 1 { return }
+    if w.k.mode == 3 && w.k.dream == 2 { return }
+    w.treadle += dt / treadle_rest(w.k)
+    if w.treadle < 1.0 { return }
+    w.treadle = 0.0
+    let t = Thread { on: 1, closed: w.k.seam_closed }
+    for j in 0..w.k.seam_n {
+        let node = w.k.seam[j]
+        if node < TOYS && !ready(w, node) { continue }
+        if node < TOYS || node < N_ANCHOR + ANCHORS {
+            t.node[t.n] = node
+            t.n += 1
+        }
+    }
+    if t.n < 3 { t.closed = 0 }
+    if t.n < 2 || toys_on(t) == 0 { return }
+    w.treadle_run = 1.0
+    say(mut w, EV_TREADLE, 0.0, 0.0, 0.0, 0)
+    fasten(mut w, t, 0.6, 2)
+}
+
+pub fn scraps_step(mut w: World, dt: f64) {
+    for s in 0..4u64 {
+        if w.scraps[s].on == 0 { continue }
+        w.scraps[s].work -= dt
+        w.scraps[s].cool = fade(w.scraps[s].cool, dt)
+        if w.scraps[s].work <= 0.0 {
+            w.scraps[s].on = 0
+            continue
+        }
+        let me = w.scraps[s]
+        let f = nearest_foe(w, me.x, me.y, 9.0)
+        if f == NONE { continue }
+        let dx = w.foes[f].x - me.x
+        let dy = w.foes[f].y - me.y
+        let d = upper(0.01, mag(dx, dy))
+        w.scraps[s].face = turn(me.face, std.f64.atan2(dy, dx), dt * 10.0)
+        if d > 0.7 + w.foes[f].r {
+            w.scraps[s].x += dx / d * 3.4 * dt
+            w.scraps[s].y += dy / d * 3.4 * dt
+            w.scraps[s].speed = 3.4
+        } else if me.cool <= 0.0 {
+            w.scraps[s].cool = 0.6
+            w.scraps[s].speed = 0.0
+            hurt_foe(mut w, f, strike(w.k, me.target) * 0.7, me.target)
+        }
+    }
+}
+
+// ---- Quilting ------------------------------------------------------------
+
+/// Sew the whole army into one creature.
+pub fn quilt_up(mut w: World) -> bool {
+    if w.quilt < 100.0 || w.big == 1 || w.phase != 1 || w.stage > 0 { return false }
+    let hp: f64 = 0.0
+    let x: f64 = 0.0
+    let y: f64 = 0.0
+    let n: f64 = 0.0
+    for i in 0..TOYS {
+        if w.toys[i].on == 0 || w.k.owned[i] == 0 { continue }
+        if w.toys[i].state == 2 { wake(mut w, i) }
+        hp += w.toys[i].max
+        x += w.toys[i].x
+        y += w.toys[i].y
+        n += 1.0
+    }
+    if n < 1.0 { return false }
+    let_go(mut w)
+    for s in 0..DRAWN {
+        if w.threads[s].on == 2 && w.threads[s].owner != 3 { loosen(mut w, s) }
+    }
+    w.quilt = 0.0
+    w.big = 1
+    w.big_span = 12.0 + (if has(w.k, P_LEARN) { 6.0 } else { 0.0 })
+    w.big_t = w.big_span
+    w.big_x = x / n
+    w.big_y = y / n
+    w.big_max = hp * 1.5
+    w.big_hp = w.big_max
+    w.big_act = 0.0
+    w.big_cool = 0.4
+    say(mut w, EV_QUILT, w.big_x, w.big_y, 1.0, 0)
+    burst(mut w, w.big_x, w.big_y, 3.4, team_bite(w.k) * 1.2, NONE)
+    true
+}
+
+/// A tap while quilted: tighten the big seams.
+pub fn tend_big(mut w: World) {
+    if w.spool < 2.0 || w.big == 0 { return }
+    w.spool -= 2.0
+    w.big_hp = lower(w.big_max, w.big_hp + mend_power(w.k) * 3.0)
+    w.big_t = lower(w.big_span, w.big_t + 0.7)
+    w.big_flash = 1.0
+    say(mut w, EV_PULL, w.big_x, w.big_y, 1.0, 0)
+}
+
+pub fn big_step(mut w: World, dt: f64) {
+    if w.big == 0 { return }
+    w.big_t -= dt
+    w.big_flash = fade(w.big_flash, dt * 3.0)
+    w.big_cool = fade(w.big_cool, dt)
+    let f = nearest_foe(w, w.big_x, w.big_y, 30.0)
+    let ax: f64 = 0.0
+    let ay: f64 = 0.0
+    if f != NONE {
+        let dx = w.foes[f].x - w.big_x
+        let dy = w.foes[f].y - w.big_y
+        let d = upper(0.1, mag(dx, dy))
+        w.big_face = turn(w.big_face, std.f64.atan2(dy, dx), dt * 3.5)
+        if d > 2.3 + w.foes[f].r {
+            ax = dx / d * 3.0
+            ay = dy / d * 3.0
+        } else if w.big_cool <= 0.0 && w.big_act <= 0.0 { w.big_act = 0.001 }
+    }
+    w.big_vx = mix(w.big_vx, ax, lower(1.0, dt * 5.0))
+    w.big_vy = mix(w.big_vy, ay, lower(1.0, dt * 5.0))
+    w.big_x = bound(w.big_x + w.big_vx * dt, 2.0, 17.0)
+    w.big_y = bound(w.big_y + w.big_vy * dt, 2.0, 9.4)
+    if w.big_act > 0.0 {
+        let was = w.big_act
+        w.big_act += dt * 1.9
+        if was < 0.5 && w.big_act >= 0.5 { big_slam(mut w) }
+        if w.big_act >= 1.0 {
+            w.big_act = 0.0
+            w.big_cool = 0.35
+        }
+    }
+    // Toys ride inside, safe, where the creature stands.
+    for i in 0..TOYS {
+        if w.toys[i].on == 0 || w.k.owned[i] == 0 { continue }
+        w.toys[i].x = w.big_x
+        w.toys[i].y = w.big_y
+        w.toys[i].guard = 0.3
+        w.toys[i].wet = 0.0
+        w.toys[i].target = NONE
+        w.toys[i].state = 0
+    }
+    if w.big_t > 0.0 && w.big_hp > 0.0 && w.phase == 1 { return }
+    w.big = 0
+    say(mut w, EV_QUILT, w.big_x, w.big_y, 0.0, 0)
+    let slot: f64 = 0.0
+    for i in 0..TOYS {
+        if w.toys[i].on == 0 || w.k.owned[i] == 0 { continue }
+        let a = slot * 0.9
+        w.toys[i].x = w.big_x + a.cos() * 0.9
+        w.toys[i].y = w.big_y + a.sin() * 0.9
+        w.toys[i].vx = a.cos() * 7.0
+        w.toys[i].vy = a.sin() * 7.0
+        w.toys[i].guard = 1.0
+        w.toys[i].hp = if has(w.k, P_ENCORE) { w.toys[i].max } else { upper(w.toys[i].hp, w.toys[i].max * 0.6) }
+        w.toys[i].tears = 0
+        slot += 1.0
+    }
+}
+
+priv fn big_slam(mut w: World) {
+    let x = w.big_x + w.big_face.cos() * 1.9
+    let y = w.big_y + w.big_face.sin() * 1.9
+    let harm = team_bite(w.k) * 1.5
+    say(mut w, EV_STOMP, x, y, 2.7, 200)
+    for f in 0..FOES {
+        let e = w.foes[f]
+        if e.on == 0 || e.state == 6 || mag(e.x - x, e.y - y) > 2.7 + e.r { continue }
+        hurt_foe(mut w, f, harm, NONE)
+        shove(mut w, f, e.x - w.big_x, e.y - w.big_y, 7.0)
+        if has(w.k, P_LEARN) && w.foes[f].on == 1 {
+            w.foes[f].slow = 2.0
+            w.foes[f].burn = 3.0
+            if e.kind < 16 { w.foes[f].root = 1.2 }
+        }
+    }
+}

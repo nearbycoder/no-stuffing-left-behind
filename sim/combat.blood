@@ -1,0 +1,474 @@
+namespace sim
+
+// Harm, mending, bursting and flopping. No blood in here except the language:
+// a badly hurt toy leaks stuffing, and an empty one flops.
+
+pub fn earn(mut w: World, amount: f64, x: f64, y: f64) {
+    let got = amount * thrift(w.k) * (if temper_is(w.k, BARBARA, 1) && ready(w, BARBARA) { 1.3 } else { 1.0 })
+    w.k.fluff += got
+    w.k.earned += got
+    w.k.earned_all += got
+    w.night_fluff += got
+    if amount > 0.5 { say(mut w, EV_BUTTON, x, y, got, 0) }
+}
+
+pub fn find_buttons(mut w: World, n: u64, x: f64, y: f64) {
+    let got = if has(w.k, H_BUTTONS) { n + (n + 1) / 2 } else { n }
+    w.k.buttons += got
+    say(mut w, EV_BUTTON, x, y, got.to_f64(), 1)
+}
+
+pub fn gain_quilt(mut w: World, amount: f64) {
+    if !knows(w.k, LEARN_QUILT) || w.big == 1 || w.stage > 0 { return }
+    w.quilt = lower(100.0, w.quilt + amount * (if has(w.k, P_BEE) { 1.7 } else { 1.0 }))
+}
+
+pub fn over_room(w: World, i: u64) -> f64 {
+    let cap = over_cap(w.k)
+    if sewn(w.k, i, M_HONEY) { cap = cap * 1.4 + 0.15 }
+    cap * w.toys[i].max
+}
+
+pub fn mend(mut w: World, i: u64, amount: f64, hands: bool) -> f64 {
+    let t = w.toys[i]
+    if t.on == 0 || t.state == 2 || t.state == 5 { return 0.0 }
+    let a = amount
+    if t.wet > 0.0 { a *= 0.5 }
+    if sewn(w.k, i, M_DROP) { a *= 1.25 }
+    if has(w.k, O_EXTRA) && t.hp >= t.max * 0.98 { a *= 1.4 }
+    let need = t.max - t.hp
+    let used = lower(a, need)
+    w.toys[i].hp += used
+    let spare = a - used
+    if spare > 0.0 {
+        if has(w.k, L_ONE) && t.link > 0 {
+            let worst: u64 = NONE
+            let low: f64 = 0.98
+            for o in 0..TOYS {
+                if o == i || !ready(w, o) || w.toys[o].link != t.link { continue }
+                let share = w.toys[o].hp / w.toys[o].max
+                if share < low {
+                    low = share
+                    worst = o
+                }
+            }
+            if worst != NONE {
+                w.toys[worst].hp = lower(w.toys[worst].max, w.toys[worst].hp + spare)
+                say(mut w, EV_MEND, w.toys[worst].x, w.toys[worst].y, spare, worst)
+                spare = 0.0
+            }
+        }
+        let room = over_room(w, i)
+        if room > 0.0 && spare > 0.0 {
+            w.toys[i].over = lower(room, w.toys[i].over + spare)
+            used += spare
+            if has(w.k, O_BURST) && w.toys[i].over >= room * 0.999 { overfill(mut w, i) }
+        }
+    }
+    w.toys[i].healed += used
+    if hands || used > t.max * 0.04 {
+        w.toys[i].glow = 1.0
+        say(mut w, EV_MEND, t.x, t.y, used, i)
+    }
+    used
+}
+
+/// Bursting at the seams.
+priv fn overfill(mut w: World, i: u64) {
+    let t = w.toys[i]
+    let load = t.over
+    w.toys[i].over = 0.0
+    let harm = load * (if has(w.k, O_TOO) { 2.5 } else { 1.0 }) + strike(w.k, i) * 1.5
+    burst(mut w, t.x, t.y, 2.6, harm, i)
+    if has(w.k, O_CLOUD) {
+        for _n in 0..2u64 { fluff_to_worst(mut w, t.x, t.y, load * 0.35, i) }
+    }
+    if has(w.k, O_POP) {
+        let shots: u64 = 0
+        for f in 0..FOES {
+            if shots >= 6 { break }
+            if w.foes[f].on == 1 && w.foes[f].state != 6 && mag(w.foes[f].x - t.x, w.foes[f].y - t.y) < 8.0 {
+                fire(mut w, 1, t.x, t.y, f, harm * 0.35, i)
+                shots += 1
+            }
+        }
+    }
+    if has(w.k, O_CHAIN) {
+        for o in 0..TOYS {
+            if o == i || !ready(w, o) || mag(w.toys[o].x - t.x, w.toys[o].y - t.y) > 3.4 { continue }
+            // Fill, but leave the last pinch for the next stitch: no endless chains.
+            let room = over_room(w, o)
+            w.toys[o].hp = lower(w.toys[o].max, w.toys[o].hp + load * 0.3)
+            w.toys[o].over = upper(w.toys[o].over, lower(room * 0.95, w.toys[o].over + load * 0.4))
+        }
+    }
+}
+
+pub fn fluff_to_worst(mut w: World, x: f64, y: f64, amount: f64, by: u64) {
+    let worst: u64 = by
+    let low: f64 = 2.0
+    for o in 0..TOYS {
+        if !ready(w, o) { continue }
+        let share = w.toys[o].hp / w.toys[o].max + mag(w.toys[o].x - x, w.toys[o].y - y) * 0.02
+        if share < low {
+            low = share
+            worst = o
+        }
+    }
+    if worst < TOYS && ready(w, worst) {
+        throw(mut w, Shot { on: 7, x, y, sx: x, sy: y, tx: w.toys[worst].x, ty: w.toys[worst].y, span: 0.9, arc: 1.8, target: worst, by, hit: amount })
+    }
+}
+
+/// A round of harm at everything nearby.
+pub fn burst(mut w: World, x: f64, y: f64, r: f64, harm: f64, by: u64) {
+    say(mut w, EV_BURST, x, y, r, by)
+    for f in 0..FOES {
+        let e = w.foes[f]
+        if e.on == 0 || e.state == 6 { continue }
+        if mag(e.x - x, e.y - y) < r + e.r {
+            hurt_foe(mut w, f, harm, by)
+            shove(mut w, f, e.x - x, e.y - y, 3.0)
+        }
+    }
+}
+
+pub fn shove(mut w: World, f: u64, dx: f64, dy: f64, power: f64) {
+    if w.foes[f].kind >= 16 || w.foes[f].root > 0.0 { return }
+    let d = upper(0.05, mag(dx, dy))
+    let heavy = if w.foes[f].kind == F_BEETLE || w.foes[f].kind == F_DAMP { 0.4 } else { 1.0 }
+    w.foes[f].vx += dx / d * power * heavy
+    w.foes[f].vy += dy / d * power * heavy
+}
+
+pub fn hurt_foe(mut w: World, f: u64, harm: f64, by: u64) {
+    let e = w.foes[f]
+    if e.on == 0 || e.state == 6 || harm <= 0.0 { return }
+    let d = harm
+    if e.down > 0.0 && has(w.k, T_SNARE) { d *= 1.6 }
+    if by < TOYS && flies(e.kind) && sewn(w.k, by, M_MOTH) { d *= 1.3 }
+    if e.kind == F_BEETLE && e.down <= 0.0 && e.root <= 0.0 { d *= 0.55 }
+    if e.kind == F_GENERAL { d = lower(d, e.max * 0.02) }
+    w.foes[f].hp -= d
+    w.foes[f].flash = 1.0
+    w.foes[f].by = by
+    if by < TOYS { w.toys[by].dealt += d }
+    say(mut w, EV_HIT, e.x, e.y, d, f)
+    if w.foes[f].hp <= 0.0 { fell(mut w, f, by) }
+}
+
+priv fn fell(mut w: World, f: u64, by: u64) {
+    let e = w.foes[f]
+    if e.kind == F_GENERAL {
+        // He can't be beaten. That is the point.
+        w.foes[f].hp = 1.0
+        return
+    }
+    w.foes[f].on = 0
+    if e.link > 0 { relink(mut w) }
+    if by < TOYS {
+        w.k.kills[by] += 1
+        if w.k.kills[by] % 25 == 0 { say(mut w, EV_BARK, w.toys[by].x, w.toys[by].y, 2.0, by) }
+    }
+    say(mut w, EV_KILL, e.x, e.y, e.z, e.kind)
+    earn(mut w, e.worth, e.x, e.y)
+    if e.kind == F_THIEF { find_buttons(mut w, 1, e.x, e.y) }
+    if e.kind == F_MOTH && e.phase == 7 {
+        // It was mostly other moths.
+        for n in 0..4u64 { let _ = hatch(mut w, F_MOTH, e.x + 0.3, e.y + n.to_f64() * 0.8 - 1.2) }
+    }
+    if e.kind == F_DAMP {
+        for n in 0..2u64 { let _ = hatch(mut w, F_DRIP, e.x, e.y + n.to_f64() * 0.9 - 0.45) }
+    }
+    if e.kind >= 16 { boss_down(mut w, f) }
+}
+
+/// Harm shared along the thread, soaked by shields and extra stuffing, and
+/// only then taken from the toy. `f` is the attacker, or NONE.
+pub fn hurt_toy(mut w: World, i: u64, harm: f64, cause: u64, f: u64) {
+    if !ready(w, i) || harm <= 0.0 { return }
+    let t = w.toys[i]
+    if t.guard > 0.0 || t.state == 3 || t.state == 4 {
+        if t.guard > 0.0 { say(mut w, EV_BLOCK, t.x, t.y, harm, 0) }
+        return
+    }
+    let nimble = power(w, i, DOLLY) * 0.22
+    if nimble > 0.0 && chance(mut w) < nimble {
+        w.toys[i].dodge = 0.4
+        say(mut w, EV_DODGE, t.x, t.y, 0.0, i)
+        if i == DOLLY && temper_is(w.k, DOLLY, 1) && f < FOES { hurt_foe(mut w, f, strike(w.k, i) * 1.5, i) }
+        if i == DOLLY && temper_is(w.k, DOLLY, 2) { fluff_to_worst(mut w, t.x, t.y, mend_power(w.k) * 0.5, i) }
+        return
+    }
+    let d = harm
+    d *= 1.0 - lower(0.5, 0.2 * power(w, i, REGINALD))
+    if ready(w, REGINALD) && temper_is(w.k, REGINALD, 2) && mag(t.x - w.toys[REGINALD].x, t.y - w.toys[REGINALD].y) < 3.0 { d *= 0.8 }
+    if ready(w, MONTY) && temper_is(w.k, MONTY, 2) && mag(t.x - w.toys[MONTY].x, t.y - w.toys[MONTY].y) < 4.0 { d *= 0.82 }
+    if has(w.k, DRILL) && w.k.slot[i] < 9 && row_of(w.k.slot[i]) == 1 {
+        d *= 1.0 - 0.15 * parade(w.k)
+        if formation(w.k) == 1 { d *= 1.0 - 0.2 * parade(w.k) }
+    }
+    if has(w.k, T_GUY) && t.anchored == 1 { d *= 0.65 }
+    if f < FOES && flies(w.foes[f].kind) && sewn(w.k, i, M_MOTH) { d *= 0.65 }
+    d /= 1.0 + t.wrath
+    if w.k.assist == 2 { d *= 0.6 }
+    // Prickles.
+    let prickle = 0.4 * power(w, i, PINCUSHION) + (if sewn(w.k, i, M_ROSE) { 0.33 } else { 0.0 })
+    if prickle > 0.0 && f < FOES { hurt_foe(mut w, f, harm * prickle + strike(w.k, i) * 0.35 * prickle, i) }
+    if has(w.k, O_BOUNCE) && t.over > 0.0 && f < FOES { shove(mut w, f, w.foes[f].x - t.x, w.foes[f].y - t.y, 4.0) }
+    let slot = t.link
+    if slot > 0 && w.threads[slot - 1].on == 2 {
+        let s = slot - 1
+        let mates: u64 = 0
+        for o in 0..TOYS {
+            if w.toys[o].link == slot && ready(w, o) { mates += 1 }
+        }
+        let soak: f64 = if has(w.k, L_ROPE) { 0.35 } else { 0.15 }
+        w.threads[s].strain += d * 0.55
+        w.threads[s].stored += d
+        w.threads[s].pluck = upper(w.threads[s].pluck, 0.35)
+        d *= 1.0 - soak
+        if mates > 1 {
+            let part = d / mates.to_f64()
+            for o in 0..TOYS {
+                if o != i && w.toys[o].link == slot && ready(w, o) { take(mut w, o, part, cause, false) }
+            }
+            // An enemy sewn into the thread takes its share as well.
+            for o in 0..FOES {
+                if w.foes[o].on == 1 && w.foes[o].link == slot { hurt_foe(mut w, o, d * 0.5, NONE) }
+            }
+            d = part
+        }
+    }
+    take(mut w, i, d, cause, true)
+}
+
+priv fn take(mut w: World, i: u64, harm: f64, cause: u64, direct: bool) {
+    let d = harm
+    if w.toys[i].shield > 0.0 {
+        let s = lower(w.toys[i].shield, d)
+        w.toys[i].shield -= s
+        d -= s
+    }
+    if w.toys[i].over > 0.0 && d > 0.0 {
+        let worth: f64 = if has(w.k, O_CUSHION) { 1.6 } else { 1.0 }
+        let s = lower(w.toys[i].over * worth, d)
+        w.toys[i].over -= s / worth
+        d -= s
+    }
+    if d <= 0.0 { return }
+    w.toys[i].hp -= d
+    w.toys[i].ache += d
+    if direct {
+        w.toys[i].flash = 1.0
+        say(mut w, EV_HURT, w.toys[i].x, w.toys[i].y, d, i)
+    }
+    if i == NELL && temper_is(w.k, NELL, 1) { w.toys[i].ramp = lower(1.5, w.toys[i].ramp + 0.03) }
+    if w.toys[i].ache > w.toys[i].max * 0.2 && w.toys[i].tears < 4 {
+        w.toys[i].tear_by[w.toys[i].tears] = cause
+        w.toys[i].tears += 1
+        w.toys[i].ache = 0.0
+        say(mut w, EV_TEAR, w.toys[i].x, w.toys[i].y, cause.to_f64(), i)
+        if w.toys[i].tears == 3 { say(mut w, EV_BARK, w.toys[i].x, w.toys[i].y, 0.0, i) }
+    }
+    if sewn(w.k, i, M_SUN) && w.toys[i].hp < w.toys[i].max * 0.35 && w.toys[i].revived & 2 == 0 {
+        w.toys[i].revived |= 2
+        say(mut w, EV_BLOCK, w.toys[i].x, w.toys[i].y, 0.0, 3)
+        for o in 0..TOYS {
+            if ready(w, o) && mag(w.toys[o].x - w.toys[i].x, w.toys[o].y - w.toys[i].y) < 4.0 {
+                w.toys[o].hp = lower(w.toys[o].max, upper(1.0, w.toys[o].hp) + w.toys[o].max * 0.4)
+            }
+        }
+    }
+    if w.toys[i].hp <= 0.0 { flop(mut w, i, cause) }
+}
+
+priv fn flop(mut w: World, i: u64, cause: u64) {
+    let t = w.toys[i]
+    if t.state == 2 || t.grit > 0.0 { return }
+    if has(w.k, L_HEART) && t.link > 0 {
+        w.toys[i].hp = t.max * 0.25
+        w.toys[i].guard = 0.8
+        snap(mut w, t.link - 1)
+        return
+    }
+    if i == DUCHESS && temper_is(w.k, DUCHESS, 1) && t.lives < 3 {
+        w.toys[i].lives += 1
+        w.toys[i].hp = t.max * 0.5
+        w.toys[i].guard = 1.0
+        w.toys[i].dodge = 0.5
+        say(mut w, EV_DODGE, t.x, t.y, 0.0, i)
+        return
+    }
+    if sewn(w.k, i, M_HEART) && t.revived & 1 == 0 {
+        w.toys[i].revived |= 1
+        w.toys[i].hp = t.max * 0.6
+        w.toys[i].guard = 1.0
+        say(mut w, EV_REVIVE, t.x, t.y, 1.0, i)
+        return
+    }
+    if has(w.k, GRIT) && t.revived & 4 == 0 {
+        w.toys[i].revived |= 4
+        w.toys[i].grit = 3.0
+        w.toys[i].hp = 1.0
+        return
+    }
+    down(mut w, i, cause)
+}
+
+pub fn down(mut w: World, i: u64, cause: u64) {
+    let t = w.toys[i]
+    w.toys[i].state = 2
+    w.toys[i].t = 0.0
+    w.toys[i].hp = 0.0
+    w.toys[i].over = 0.0
+    w.toys[i].grit = 0.0
+    w.toys[i].target = NONE
+    w.k.flops[i] += 1
+    w.k.hurt_by[i * 8 + C_FLOP] += 1
+    w.combo = 0
+    if t.tears < 4 {
+        w.toys[i].tear_by[t.tears] = cause
+        w.toys[i].tears += 1
+    }
+    say(mut w, EV_FLOP, t.x, t.y, 0.0, i)
+    say(mut w, EV_BARK, t.x, t.y, 3.0, i)
+    relink(mut w)
+    if has(w.k, P_OFF) {
+        for s in 0..4u64 {
+            if w.scraps[s].on == 0 {
+                w.scraps[s] = Mouse { on: 1, x: t.x, y: t.y, face: t.face, target: i, work: 8.0 }
+                break
+            }
+        }
+    }
+}
+
+/// Sit a flopped toy back up. A lost toy joins the army this way.
+pub fn wake(mut w: World, i: u64) {
+    let t = w.toys[i]
+    w.toys[i].state = 0
+    w.toys[i].t = 0.0
+    w.toys[i].cool = 0.3
+    w.toys[i].max = hold(w.k, i)
+    w.toys[i].hp = w.toys[i].max * (if has(w.k, SALTS) { 0.65 } else { 0.35 })
+    if has(w.k, SALTS) { w.toys[i].haste = 4.0 }
+    w.toys[i].guard = 1.0
+    w.toys[i].tears = 0
+    w.toys[i].revived &= 3
+    if w.k.owned[i] == 0 {
+        w.k.owned[i] = 1
+        w.k.joined[i] = w.k.night + 1
+        w.toys[i].hp = w.toys[i].max
+        w.lost_toy = NONE
+        say(mut w, EV_JOIN, t.x, t.y, 0.0, i)
+        enlist(mut w.k, i)
+    } else {
+        w.k.mends[i] += 1
+        if found(w.k, FIND_BOUNCE) && w.stage == 0 {
+            // Fluffed up from the wash: whoever sat on them is thrown off.
+            burst(mut w, t.x, t.y, 2.6, strike(w.k, i) * 1.5, i)
+            for f in 0..FOES {
+                if w.foes[f].on == 1 && w.foes[f].state != 6 && w.foes[f].kind < 16 && mag(w.foes[f].x - t.x, w.foes[f].y - t.y) < 2.8 { shove(mut w, f, w.foes[f].x - t.x + 0.1, w.foes[f].y - t.y, 11.0) }
+            }
+            w.toys[i].guard = 2.0
+        }
+        say(mut w, EV_REVIVE, t.x, t.y, 0.0, i)
+        say(mut w, EV_BARK, t.x, t.y, 4.0, i)
+    }
+    relink(mut w)
+}
+
+pub fn in_line(k: Keep) -> u64 {
+    let n: u64 = 0
+    for i in 0..TOYS {
+        if k.owned[i] == 1 && k.slot[i] < 9 { n += 1 }
+    }
+    n
+}
+
+/// Put a new toy in the line if there is a place, in a spot that suits it.
+pub fn enlist(mut k: Keep, i: u64) {
+    if in_line(k) >= team_most(k) || k.slot[i] < 9 { return }
+    let far = KINDS[i].reach > 4.0
+    let order: [u64; 9] = if far || i == BARBARA { [1, 0, 2, 4, 3, 5, 7, 6, 8] } else { [7, 6, 8, 4, 3, 5, 1, 0, 2] }
+    for want in order {
+        let taken = false
+        for o in 0..TOYS {
+            if k.owned[o] == 1 && k.slot[o] == want { taken = true }
+        }
+        if !taken {
+            k.slot[i] = want
+            return
+        }
+    }
+}
+
+// ---- Things in the air ---------------------------------------------------
+
+pub fn throw(mut w: World, s: Shot) {
+    for n in 0..SHOTS {
+        if w.shots[n].on == 0 {
+            w.shots[n] = s
+            return
+        }
+    }
+}
+
+/// A toy throws something at an enemy.
+pub fn fire(mut w: World, kind: u64, x: f64, y: f64, f: u64, harm: f64, by: u64) {
+    let e = w.foes[f]
+    let d = mag(e.x - x, e.y - y)
+    let span = 0.16 + d / 14.0
+    throw(mut w, Shot { on: kind, x, y, sx: x, sy: y, tx: e.x + e.vx * span * 0.6, ty: e.y + e.vy * span * 0.6, span, arc: 0.35 + d * 0.1, target: f, by, hit: harm, r: if kind == 6 { 1.7 } else { 0.0 } })
+    say(mut w, EV_SHOOT, x, y, kind.to_f64(), by)
+}
+
+pub fn shots_step(mut w: World, dt: f64) {
+    for n in 0..SHOTS {
+        let s = w.shots[n]
+        if s.on == 0 { continue }
+        let t = s.t + dt
+        let to_foe = s.on != 4 && s.on != 7 && s.on != 9
+        if to_foe && s.target < FOES && w.foes[s.target].on == 1 && s.r == 0.0 {
+            w.shots[n].tx = w.foes[s.target].x
+            w.shots[n].ty = w.foes[s.target].y
+        }
+        if s.on == 7 && s.target < TOYS {
+            w.shots[n].tx = w.toys[s.target].x
+            w.shots[n].ty = w.toys[s.target].y
+        }
+        let u = bound(t / s.span, 0.0, 1.0)
+        w.shots[n].t = t
+        w.shots[n].x = mix(s.sx, w.shots[n].tx, u)
+        w.shots[n].y = mix(s.sy, w.shots[n].ty, u)
+        let high: f64 = if to_foe && s.target < FOES { w.foes[s.target].z + 0.4 } else { 0.5 }
+        w.shots[n].z = mix(0.9, high, u) + (u * PI).sin() * s.arc
+        if u < 1.0 { continue }
+        w.shots[n].on = 0
+        if s.on == 4 {
+            splash(mut w, s.tx, s.ty, 1.0, s.hit, s.by)
+        } else if s.on == 7 {
+            if s.target < TOYS { let _ = mend(mut w, s.target, s.hit, false) }
+        } else if s.r > 0.0 {
+            burst(mut w, s.tx, s.ty, s.r, s.hit, s.by)
+        } else if s.target < FOES && w.foes[s.target].on == 1 {
+            if s.by < TOYS { connect(mut w, s.by, s.target, s.hit) } else { hurt_foe(mut w, s.target, s.hit, s.by) }
+        }
+    }
+}
+
+/// Damp lands: harm, and everyone it touches gets soaked.
+pub fn splash(mut w: World, x: f64, y: f64, r: f64, harm: f64, f: u64) {
+    say(mut w, EV_SPLASH, x, y, r, 0)
+    for i in 0..TOYS {
+        if !ready(w, i) || mag(w.toys[i].x - x, w.toys[i].y - y) > r + 0.4 { continue }
+        hurt_toy(mut w, i, harm, C_DAMP, f)
+        soak(mut w, i, 5.0)
+    }
+}
+
+pub fn soak(mut w: World, i: u64, time: f64) {
+    if i == FLIP || sewn(w.k, i, M_DROP) || power(w, i, CINDER) > 0.0 { return }
+    w.toys[i].wet = upper(w.toys[i].wet, time)
+}

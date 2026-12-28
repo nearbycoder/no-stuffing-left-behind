@@ -1,0 +1,297 @@
+namespace sim
+
+// Wash Day. The quilt is unpicked, wounds are gone, and old scars become
+// embroidery. Also what happens after the ending: nightmares and drafts.
+
+pub fn scars_now(k: Keep) -> u64 {
+    let n: u64 = 0
+    for i in 0..TOYS { n += k.scars[i] }
+    n
+}
+
+/// Floss for washing now: distance walked this run, and wounds mended by hand.
+pub fn floss_for(k: Keep) -> u64 {
+    if k.reach < 5 { return 0 }
+    let far = std.f64.pow((k.reach - 3).to_f64(), 1.12) * 0.62
+    let worn = std.f64.sqrt(lower(400.0, scars_now(k).to_f64())) * 0.32
+    (far + worn).floor().to_u64()
+}
+
+pub fn can_wash(k: Keep) -> bool { (k.mode == 0 || k.mode == 2) && k.reach >= 5 && k.best >= 6 }
+
+pub fn wash(mut w: World) -> bool {
+    if !can_wash(w.k) || w.phase == 4 { return false }
+    let got = floss_for(w.k)
+    w.k.floss += got
+    w.k.floss_all += got
+    w.k.washes += 1
+    w.wash_floss = got
+    w.k.fluff = 0.0
+    w.k.earned = 0.0
+    w.k.pattern = 0
+    w.k.pattern2 = 0
+    for id in 0..HEIRLOOM_AT { w.k.patch[id] = 0 }
+    for i in 0..TOYS {
+        w.k.graft[i] = NONE
+        w.k.graft2[i] = NONE
+    }
+    w.k.seam_n = 0
+    old_paws(mut w.k)
+    clear_floor(mut w)
+    for i in 0..TOYS { w.toys[i] = Toy {} }
+    w.quilt = 0.0
+    w.friends = 0
+    w.phase = 4
+    w.phase_t = 0.0
+    w.spool = spool_cap(w.k)
+    beat(mut w, 41)
+    true
+}
+
+/// Hang everyone back up and go again from any night already reached.
+pub fn hang_out(mut w: World, night: u64) -> bool {
+    if w.phase != 4 { return false }
+    let top = if w.k.best >= NIGHTS { NIGHTS - 1 } else { w.k.best }
+    w.k.night = if night > top { top } else { night }
+    w.k.reach = w.k.night
+    for i in 0..TOYS { w.k.scars[i] = 0 }
+    for i in 0..128u64 { w.k.hurt_by[i] = 0 }
+    w.k.lost_run = 0
+    w.k.won = 0
+    // A little stuffing to start with, so the first patches come quickly.
+    w.k.fluff = 300.0 * std.f64.pow(1.2, w.k.night.to_f64())
+    refill(mut w.k)
+    start_night(mut w)
+    // Something always turns up at the bottom of the tub.
+    for n in FIND_CRISP..(FIND_RETIE + 1) { if found(w.k, n) { beat(mut w, 48 + n) } }
+    true
+}
+
+/// Fill empty places in the line from the shelf, longest-serving first.
+pub fn refill(mut k: Keep) {
+    trim_line(mut k)
+    for _n in 0..9u64 {
+        if in_line(k) >= team_most(k) { return }
+        let pick: u64 = NONE
+        let most: u64 = 0
+        for i in 0..TOYS {
+            if k.owned[i] == 1 && k.slot[i] > 8 && k.served[i] + 1 > most {
+                most = k.served[i] + 1
+                pick = i
+            }
+        }
+        if pick == NONE { return }
+        enlist(mut k, pick)
+    }
+}
+
+pub fn motif_cost(k: Keep, i: u64) -> u64 { motifs_on(k, i) + 1 }
+
+/// A motif needs a scar of the right sort; four of them suit any scar.
+pub fn motif_open(k: Keep, i: u64, motif: u64) -> bool {
+    if k.owned[i] == 0 || motif >= MOTIFS || sewn(k, i, motif) || motifs_on(k, i) >= 5 { return false }
+    if motif >= 8 { return k.scars_all[i] > 0 }
+    k.hurt_by[i * 8 + motif] > 0
+}
+
+pub fn embroider(mut w: World, i: u64, motif: u64) -> bool {
+    if w.phase != 4 || i >= TOYS || !motif_open(w.k, i, motif) { return false }
+    let cost = motif_cost(w.k, i)
+    if w.k.floss < cost { return false }
+    for j in 0..5u64 {
+        if w.k.emb[i * 5 + j] == 0 {
+            w.k.floss -= cost
+            w.k.emb[i * 5 + j] = motif + 1
+            w.k.emb_night[i * 5 + j] = w.k.reach + 1
+            say(mut w, EV_SCAR, 0.0, 0.0, motif.to_f64(), 100 + i)
+            return true
+        }
+    }
+    false
+}
+
+// ---- Patches from one toy to another -------------------------------------
+
+pub fn graft_price(k: Keep) -> u64 { if has(k, P_SPARE) { 0 } else { 3 } }
+
+pub fn graft(mut w: World, to: u64, from: u64, place: u64) -> bool {
+    if to >= TOYS || from >= TOYS || to == from { return false }
+    if w.k.owned[to] == 0 || w.k.owned[from] == 0 || !knows(w.k, LEARN_PATCH) { return false }
+    if place == 1 && !has(w.k, P_SPARE) { return false }
+    if grafted(w.k, to, from) { return false }
+    let cost = graft_price(w.k)
+    if w.k.buttons < cost { return false }
+    w.k.buttons -= cost
+    if place == 1 { w.k.graft2[to] = from } else { w.k.graft[to] = from }
+    relink(mut w)
+    say(mut w, EV_BUY, w.toys[to].x, w.toys[to].y, 1.0, 300 + to)
+    true
+}
+
+pub const TEMPER_PRICE: u64 = 3
+
+/// Each toy has two ways to be. The first choice costs buttons, changing your mind is free.
+pub fn set_temper(mut w: World, i: u64, side: u64) -> bool {
+    if i >= TOYS || side == 0 || side > 2 || w.k.owned[i] == 0 { return false }
+    if w.k.temper_owned[i] == 0 {
+        if w.k.buttons < TEMPER_PRICE { return false }
+        w.k.buttons -= TEMPER_PRICE
+        w.k.temper_owned[i] = 1
+    }
+    w.k.temper[i] = side
+    w.toys[i].ramp = 0.0
+    place(mut w, i, false)
+    relink(mut w)
+    say(mut w, EV_BUY, w.toys[i].x, w.toys[i].y, 2.0, 400 + i)
+    true
+}
+
+/// Move a toy to a place in the line, swapping with whoever is there.
+pub fn station(mut w: World, i: u64, slot: u64) -> bool {
+    if i >= TOYS || w.k.owned[i] == 0 { return false }
+    let from = w.k.slot[i]
+    if slot > 8 {
+        if in_line(w.k) <= 1 || from > 8 { return false }
+        w.k.slot[i] = NONE
+    } else {
+        let other: u64 = NONE
+        for o in 0..TOYS {
+            if w.k.owned[o] == 1 && w.k.slot[o] == slot { other = o }
+        }
+        if from > 8 && other == NONE && in_line(w.k) >= team_most(w.k) { return false }
+        w.k.slot[i] = slot
+        if other != NONE && other != i { w.k.slot[other] = from }
+    }
+    for o in 0..TOYS {
+        if o != w.lost_toy { settle(mut w, o) }
+    }
+    relink(mut w)
+    true
+}
+
+/// Toys sent in mid-night start as hurt as the army is, so swapping isn't a cure.
+priv fn settle(mut w: World, i: u64) {
+    let was = w.toys[i].on
+    let sum: f64 = 0.0
+    let n: f64 = 0.0
+    for o in 0..TOYS {
+        if w.toys[o].on == 1 && w.k.owned[o] == 1 {
+            sum += w.toys[o].hp / w.toys[o].max
+            n += 1.0
+        }
+    }
+    place(mut w, i, false)
+    if was == 0 && w.toys[i].on == 1 && w.phase == 1 && n > 0.0 {
+        w.toys[i].hp = upper(1.0, w.toys[i].max * sum / n * 0.8)
+    }
+}
+
+// ---- After the ending -----------------------------------------------------
+
+pub const DREAMS: u64 = 10
+
+pub fn dream_level(d: u64) -> u64 { 20 + d }
+
+pub fn start_dream(mut w: World, d: u64) -> bool {
+    if w.k.ended == 0 || d >= DREAMS || w.k.mode == 4 { return false }
+    w.k.mode = 3
+    w.k.dream = d
+    w.k.night = dream_level(d)
+    start_night(mut w)
+    true
+}
+
+pub fn dream_won(mut w: World) {
+    let d = w.k.dream
+    let first = w.k.dreams_won & (1u64 << d) == 0
+    w.k.dreams_won |= 1u64 << d
+    if w.k.dream_best[d] == 0.0 || w.night_t < w.k.dream_best[d] { w.k.dream_best[d] = w.night_t }
+    if first {
+        find_buttons(mut w, 6, 10.0, 5.5)
+        w.k.floss += 4
+        w.k.floss_all += 4
+    }
+}
+
+/// A draft is a small separate autumn: the campaign waits in the drawer.
+pub fn start_draft(mut w: World, seed: u64) -> bool {
+    if w.drafting == 1 || (w.k.ended == 0 && w.k.best < 12) { return false }
+    w.aside = w.k
+    w.drafting = 1
+    let fresh = Keep { mode: 4, seed: seed % 100000 + 1, assist: w.aside.assist, calm: w.aside.calm, beats: w.aside.beats, beats2: w.aside.beats2, draft_best: w.aside.draft_best }
+    w.k = fresh
+    w.luck = seed % 2147483646 + 1
+    let a = pick_index(mut w, 6)
+    let b = 6 + pick_index(mut w, 8)
+    for i in [a, b] {
+        w.k.owned[i] = 1
+        enlist(mut w.k, i)
+    }
+    w.k.fluff = 40.0
+    for id in [SPOOL, CHAINS, SHARP] { w.k.patch[id] = 1 }
+    start_night(mut w)
+    true
+}
+
+priv fn pick_index(mut w: World, n: u64) -> u64 {
+    let v = (chance(mut w) * n.to_f64()).floor().to_u64()
+    if v >= n { n - 1 } else { v }
+}
+
+/// Offers are toys (0 to 15), or patches from 100 up.
+pub fn draft_offer(mut w: World) {
+    w.phase = 5
+    w.phase_t = 0.0
+    for slot in 0..3u64 {
+        w.offers[slot] = NONE
+        for _try in 0..60u64 {
+            let pick: u64 = NONE
+            if slot == 0 && in_line(w.k) < 8 {
+                let i = pick_index(mut w, 15)
+                if w.k.owned[i] == 0 { pick = i }
+            } else {
+                let id = pick_index(mut w, HEIRLOOM_AT)
+                let room = id == ROOM1 || id == ROOM2 || id == ROOM3 || id == ROOM4
+                if !got(w.k, id) && !room && BOOK[id].max == 1 { pick = 100 + id }
+            }
+            if pick != NONE && pick != w.offers[0] && pick != w.offers[1] {
+                w.offers[slot] = pick
+                break
+            }
+        }
+    }
+}
+
+pub fn draft_take(mut w: World, slot: u64) -> bool {
+    if w.phase != 5 || slot > 2 || w.offers[slot] == NONE { return false }
+    let o = w.offers[slot]
+    if o < TOYS {
+        w.k.owned[o] = 1
+        for id in [ROOM1, ROOM2, ROOM3, ROOM4, H_TREE] {
+            if in_line(w.k) >= team_most(w.k) { w.k.patch[id] = 1 }
+        }
+        enlist(mut w.k, o)
+    } else { w.k.patch[o - 100] = 1 }
+    // Everyone firms up and sharpens a little each night.
+    w.k.patch[FIRM] += 1
+    w.k.patch[CLAWS] += 1
+    if w.k.night % 2 == 0 { w.k.patch[SHARP] += 1 }
+    if w.k.night % 3 == 0 { w.k.patch[WAX] += 1 }
+    w.offers = [NONE; 3]
+    w.k.night += 1
+    start_night(mut w)
+    true
+}
+
+pub fn draft_over(mut w: World) {
+    let got = w.k.night
+    let back = w.aside
+    w.k = back
+    w.drafting = 0
+    w.k.draft_toys += 1
+    if got > w.k.draft_best {
+        w.k.buttons += got - w.k.draft_best
+        w.k.draft_best = got
+    }
+    w.aside = Keep {}
+}

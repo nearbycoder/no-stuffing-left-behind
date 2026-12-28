@@ -1,0 +1,607 @@
+namespace sim
+
+// The autumn: thirty nights in five chapters, four bosses, and the wave
+// planner that fills each one. Lost toys turn up along the way.
+
+/// Which toy is lying in the dust on a given night, or NONE.
+pub fn lost_on(night: u64) -> u64 {
+    match night {
+        1 => KNIT,
+        2 => PINCUSHION,
+        4 => DUCHESS,
+        6 => MONTY,
+        8 => NELL,
+        10 => BARBARA,
+        12 => FLIP,
+        14 => OCTAVIA,
+        16 => DOLLY,
+        18 => GERALD,
+        20 => BEANS,
+        22 => LEFTY,
+        25 => CINDER,
+        _ => NONE,
+    }
+}
+
+pub fn boss_on(night: u64) -> u64 {
+    match night {
+        5 => F_GNAW,
+        11 => F_LEAK,
+        17 => F_DRAUGHT,
+        23 => F_VACUUM,
+        _ => NONE,
+    }
+}
+
+priv fn put(mut w: World, kind: u64, t: f64, y: f64) {
+    if w.queue >= 72 { return }
+    w.q_kind[w.queue] = kind
+    w.q_t[w.queue] = t
+    w.q_y[w.queue] = y
+    w.queue += 1
+}
+
+/// A loose group arriving together.
+priv fn pack(mut w: World, kind: u64, count: u64, from: f64, gap: f64) {
+    let mid = 2.0 + chance(mut w) * 7.0
+    // Later nights send bigger crowds.
+    let all = count + (count * w.k.night + 20) / 40
+    let gap = gap * count.to_f64() / all.to_f64()
+    for n in 0..all {
+        let y = bound(mid + (chance(mut w) - 0.5) * 5.0, 1.3, 9.7)
+        put(mut w, kind, from + n.to_f64() * gap, y)
+    }
+}
+
+/// Fill the queue for one wave.
+pub fn plan(mut w: World) {
+    w.queue = 0
+    w.queue_at = 0
+    w.wave_t = 0.0
+    let n = w.k.night
+    let v = w.wave
+    let last = v + 1 == w.waves
+    let more = v + (if n >= 3 { 1 } else { 0 })
+    if w.k.mode == 1 {
+        pack(mut w, F_MOTH, 7, 0.5, 0.5)
+        return
+    }
+    if n == 0 {
+        // The very first minute: a couple of moths, then a few more.
+        if v == 0 {
+            put(mut w, F_MOTH, 0.0, 4.6)
+            put(mut w, F_MOTH, 0.6, 6.4)
+            put(mut w, F_MOTH, 5.5, 5.2)
+        } else { pack(mut w, F_MOTH, 3 + v, 0.3, 0.9) }
+        return
+    }
+    let dream = if w.k.mode == 3 { w.k.dream } else { 99 }
+    let boss = if w.k.mode == 3 || w.k.mode == 4 { NONE } else { boss_on(n) }
+    if boss != NONE && last {
+        put(mut w, boss, 0.5, 5.5)
+        return
+    }
+    if dream == 9 && last {
+        put(mut w, F_VACUUM, 0.5, 3.4)
+        put(mut w, F_VACUUM, 2.5, 7.6)
+        return
+    }
+    let chapter = if w.k.mode == 3 { n % 5 } else if w.k.mode == 4 { (n + v) % 5 } else { n / 6 }
+    let deep = n % 6
+    if dream == 3 {
+        pack(mut w, F_MOTH, 9 + v * 2, 0.0, 0.45)
+        pack(mut w, F_OFFICER, 1 + v, 3.0, 2.5)
+        pack(mut w, F_WISP, 2, 5.0, 2.0)
+        return
+    }
+    if w.twist == 1 {
+        pack(mut w, F_MOTH, 5 + n / 6, 0.0, 0.6)
+        pack(mut w, F_OFFICER, 1, 4.0, 1.0)
+        pack(mut w, F_FISH, 2 + n / 9, 6.0, 0.8)
+        return
+    }
+    if w.twist == 3 {
+        put(mut w, F_MOTH, 0.5, 5.5)
+        pack(mut w, F_BUNNY, 3, 5.0, 1.2)
+        return
+    }
+    if w.twist == 2 {
+        pack(mut w, F_BUNNY, 5, 0.0, 0.5)
+        pack(mut w, F_MOTH, 5, 2.5, 0.6)
+        pack(mut w, F_BEETLE, 2, 5.0, 1.5)
+        return
+    }
+    if chapter == 0 {
+        pack(mut w, F_MOTH, 3 + more, 0.0, 0.7)
+        if deep >= 1 { pack(mut w, F_BUNNY, 1 + deep / 2 + v, 1.5, 0.9) }
+        if deep >= 2 || (deep == 1 && last) { pack(mut w, F_WORM, 1 + (if deep >= 4 { v } else { 0 }), 3.0, 3.0) }
+        if deep >= 3 { pack(mut w, F_FISH, 1 + v, 5.0, 0.8) }
+        if deep >= 4 && last { pack(mut w, F_OFFICER, 1, 6.0, 1.0) }
+    } else if chapter == 1 {
+        pack(mut w, F_BUNNY, 2 + more, 0.0, 0.8)
+        pack(mut w, F_DRIP, 1 + deep / 2 + v, 2.0, 1.2)
+        if deep >= 1 { pack(mut w, F_DAMP, 1 + (if last && deep > 2 { 1 } else { 0 }), 3.5, 4.0) }
+        if deep >= 2 { pack(mut w, F_FISH, 2 + v, 6.0, 0.6) }
+        if deep >= 3 { pack(mut w, F_BEETLE, 1 + v / 2, 7.0, 2.0) }
+    } else if chapter == 2 {
+        pack(mut w, F_WISP, 2 + v, 0.5, 1.4)
+        pack(mut w, F_MOTH, 4 + more + deep / 2, 1.0, 0.5)
+        if deep >= 1 { pack(mut w, F_BALL, 1 + v / 2, 4.0, 3.2) }
+        if deep >= 2 { pack(mut w, F_OFFICER, 1 + v / 2, 6.0, 2.0) }
+        if deep >= 3 { pack(mut w, F_BEETLE, 1 + v / 2, 8.0, 2.0) }
+    } else if chapter == 3 {
+        pack(mut w, F_NOZZLE, 1 + v / 2 + deep / 3, 1.0, 2.6)
+        pack(mut w, F_BUNNY, 3 + more + deep / 2, 0.0, 0.6)
+        if deep >= 1 { pack(mut w, F_BEETLE, 1 + v / 2, 5.0, 2.0) }
+        if deep >= 2 { pack(mut w, F_BALL, 1 + v / 2, 4.0, 2.8) }
+        if deep >= 3 { pack(mut w, F_WORM, 2 + v, 6.0, 1.4) }
+    } else {
+        pack(mut w, F_MOTH, 5 + more + deep / 2, 0.0, 0.5)
+        pack(mut w, F_OFFICER, 1 + v / 2 + deep / 3, 3.0, 2.0)
+        if deep >= 1 { pack(mut w, F_WORM, 2 + v, 4.0, 1.2) }
+        if deep >= 2 { pack(mut w, F_FISH, 3 + v, 6.0, 0.5) }
+        if deep >= 3 { pack(mut w, F_WISP, 2, 7.0, 1.5) }
+        if deep >= 4 { pack(mut w, F_DAMP, 1 + v / 2, 5.0, 2.0) }
+    }
+    if v == 1 && n >= 3 && chance(mut w) < 0.5 { put(mut w, F_THIEF, 6.0, 3.0 + chance(mut w) * 5.0) }
+}
+
+pub fn clear_floor(mut w: World) {
+    for f in 0..FOES { w.foes[f] = Foe {} }
+    for s in 0..SHOTS { w.shots[s] = Shot {} }
+    for s in 0..THREADS { w.threads[s] = Thread {} }
+    for s in 0..4u64 { w.scraps[s] = Mouse {} }
+    w.boss = NONE
+    w.gust = 0.0
+    w.suck = 0.0
+    w.gust_warn = 0.0
+    w.big = 0
+    w.stage = 0
+    w.stage_t = 0.0
+    w.gilded = 0
+    w.twist = 0
+    w.crisp = 0
+    w.retied = 0
+    w.combo = 0
+    w.draw_dry = 0
+}
+
+/// Set the attic up for the current night.
+pub fn start_night(mut w: World) {
+    clear_floor(mut w)
+    w.phase = 0
+    w.phase_t = 0.0
+    w.wave = 0
+    w.night_t = 0.0
+    w.night_fluff = 0.0
+    let n = w.k.night
+    if n > w.k.best && w.k.mode == 0 { w.k.best = n }
+    if n > w.k.reach && w.k.mode < 3 { w.k.reach = n }
+    w.waves = if n == 0 { 2 } else if n < 3 { 3 } else if n < 6 { 4 } else if n < 12 { 6 } else if n < 18 { 7 } else { 8 }
+    if w.k.mode == 1 { w.waves = 1 }
+    w.fort_max = (if has(w.k, H_EVE) { 200.0 } else { 100.0 }) * temper_up(w.k)
+    w.fort = w.fort_max
+    w.spool_max = spool_cap(w.k)
+    w.spool = w.spool_max
+    w.rain = if n / 6 == 1 || (n == LAWN && w.k.mode < 3) || (w.k.mode == 3 && w.k.dream == 4) { 1.0 } else { 0.0 }
+    trim_line(mut w.k)
+    for i in 0..TOYS { place(mut w, i, true) }
+    w.lost_toy = NONE
+    let lost = lost_on(n)
+    if w.k.mode == 0 && lost != NONE && w.k.owned[lost] == 0 {
+        w.lost_toy = lost
+        w.lost_x = 11.8
+        w.lost_y = if n % 4 == 0 { 3.6 } else { 7.4 }
+        w.toys[lost] = Toy { on: 1, x: w.lost_x, y: w.lost_y, state: 2, max: hold(w.k, lost), hp: 0.0, face: 2.6, tears: 3 }
+    }
+    relink(mut w)
+    if w.k.mode == 1 { last_night(mut w) }
+    if w.k.mode == 0 { night_beats(mut w) }
+}
+
+/// Put a toy on the floor at its post, or take it off.
+pub fn place(mut w: World, i: u64, fresh: bool) {
+    let stays = w.k.owned[i] == 1 && w.k.slot[i] < 9
+    if !stays {
+        w.toys[i] = Toy {}
+        return
+    }
+    let old = w.toys[i]
+    let max = hold(w.k, i)
+    if fresh || old.on == 0 {
+        let seams = old.seams
+        let wrath: f64 = 0.0
+        w.toys[i] = Toy {
+            on: 1, x: if old.on == 1 { old.x } else { 2.4 }, y: if old.on == 1 { old.y } else { 5.5 },
+            max, hp: max, seams, wrath, own_pow: 1u64 << i, think: 0.1 * i.to_f64(), aura: 1.0 + 0.2 * i.to_f64(),
+        }
+        if has(w.k, H_EVE) { w.toys[i].over = over_room(w, i) * 0.8 }
+    } else {
+        let share = old.hp / old.max
+        w.toys[i].max = max
+        w.toys[i].hp = max * share
+    }
+    if i == LEFTY {
+        let c = sock_copies(w.k, NONE)
+        let mask: u64 = 1u64 << LEFTY
+        if c != NONE { mask |= 1u64 << c }
+        if temper_is(w.k, LEFTY, 1) {
+            let d = sock_copies(w.k, c)
+            if d != NONE { mask |= 1u64 << d }
+        }
+        w.toys[i].own_pow = mask
+        w.toys[i].lent |= mask
+    }
+}
+
+/// Send the last arrivals back to the shelf when there are too many.
+pub fn trim_line(mut k: Keep) {
+    let most = team_most(k)
+    let n: u64 = 0
+    for i in 0..TOYS {
+        if k.owned[i] == 0 { k.slot[i] = NONE }
+        if k.slot[i] < 9 {
+            n += 1
+            if n > most { k.slot[i] = NONE }
+        }
+    }
+    if n == 0 && k.owned[REGINALD] == 1 { k.slot[REGINALD] = 7 }
+}
+
+pub fn alive(w: World) -> u64 {
+    let n: u64 = 0
+    for f in 0..FOES {
+        if w.foes[f].on == 1 && w.foes[f].state != 6 { n += 1 }
+    }
+    n
+}
+
+pub fn standing(w: World) -> u64 {
+    let n: u64 = 0
+    for i in 0..TOYS {
+        if ready(w, i) && w.k.owned[i] == 1 { n += 1 }
+    }
+    n
+}
+
+pub fn night_step(mut w: World, dt: f64) {
+    w.phase_t += dt
+    if w.phase == 0 {
+        if w.phase_t > (if w.k.night == 0 && w.k.washes == 0 { 0.6 } else { 1.6 }) {
+            w.phase = 1
+            w.phase_t = 0.0
+            open_wave(mut w)
+        }
+        return
+    }
+    if w.phase == 2 {
+        if w.phase_t > 3.4 && w.k.auto_on == 1 { next_night(mut w) }
+        return
+    }
+    if w.phase == 3 {
+        if w.phase_t > 3.0 { start_night(mut w) }
+        return
+    }
+    if w.phase != 1 { return }
+    w.night_t += dt
+    w.wave_t += dt
+    if w.k.mode == 1 {
+        finale_step(mut w, dt)
+        return
+    }
+    while w.queue_at < w.queue && ready_to_spawn(w) {
+        let q = w.queue_at
+        let left = (w.k.mode == 3 && w.k.dream == 7 && q % 3 == 2) || (w.k.mode != 4 && w.k.mode != 3 && w.k.night == LAWN && q % 5 == 4)
+        let f = hatch(mut w, w.q_kind[q], if left { 2.4 } else { FIELD_W + 0.6 }, w.q_y[q])
+        if f != NONE && w.q_kind[q] >= 16 { arrive(mut w, f) }
+        if f != NONE && w.twist == 3 && w.q_kind[q] == F_MOTH { fatten(mut w, f) }
+        w.queue_at += 1
+        w.q_t[q] = 0.0
+    }
+    if standing(w) == 0 && w.big == 0 {
+        lose(mut w)
+        return
+    }
+    if w.fort <= 0.0 {
+        lose(mut w)
+        return
+    }
+    let left = alive(w)
+    if w.queue_at >= w.queue && (left == 0 || (left <= 2 && w.wave_t > 26.0 && w.wave + 1 < w.waves)) {
+        if w.wave + 1 >= w.waves { win(mut w) } else {
+            w.wave += 1
+            // Everyone plumps the cushions between waves.
+            w.fort = lower(w.fort_max, w.fort + w.fort_max * PLUMP)
+            open_wave(mut w)
+        }
+    }
+}
+
+/// Somebody has been at the winter coats.
+priv fn fatten(mut w: World, f: u64) {
+    w.foes[f].phase = 7
+    w.foes[f].r = 1.25
+    w.foes[f].hp *= 9.0
+    w.foes[f].max = w.foes[f].hp
+    w.foes[f].hit *= 2.2
+    w.foes[f].worth *= 8.0
+}
+
+priv fn ready_to_spawn(w: World) -> bool {
+    let q = w.queue_at
+    // Groups are written one after another, so look for anything due.
+    w.q_t[q] <= w.wave_t || (alive(w) == 0 && w.wave_t > 1.0)
+}
+
+/// Put the queue in order of arrival.
+priv fn sort_queue(mut w: World) {
+    for a in 1..w.queue {
+        let j = a
+        while j > 0 && w.q_t[j - 1] > w.q_t[j] {
+            let t = w.q_t[j]
+            let k = w.q_kind[j]
+            let y = w.q_y[j]
+            w.q_t[j] = w.q_t[j - 1]
+            w.q_kind[j] = w.q_kind[j - 1]
+            w.q_y[j] = w.q_y[j - 1]
+            w.q_t[j - 1] = t
+            w.q_kind[j - 1] = k
+            w.q_y[j - 1] = y
+            j -= 1
+        }
+    }
+}
+
+/// The last wave but one is a strange one, once the autumn is far enough in.
+/// Later on there are two a night.
+priv fn twist_of(w: World) -> u64 {
+    let n = w.k.night
+    if w.k.mode == 1 || w.k.mode >= 3 || n < LEARN_DARK || boss_on(n) != NONE && w.wave + 2 == w.waves { return 0 }
+    let turn = if w.wave + 2 == w.waves { n } else if n >= 18 && w.wave + 4 == w.waves { n + 1 } else { return 0 }
+    if n == LEARN_RUSH { return 2 }
+    if n == LEARN_GREEDY { return 3 }
+    if n > LEARN_GREEDY { 1 + turn % 3 } else if n > LEARN_RUSH { 1 + turn % 2 } else { 1 }
+}
+
+priv fn open_wave(mut w: World) {
+    w.twist = twist_of(w)
+    if w.twist > 0 { beat(mut w, 53 + w.twist) }
+    plan(mut w)
+    if w.queue > 1 { sort_queue(mut w) }
+    say(mut w, EV_WAVE, 0.0, 0.0, w.waves.to_f64(), w.wave)
+    if has(w.k, KETTLE) {
+        for i in 0..TOYS {
+            if ready(w, i) { let _ = mend(mut w, i, w.toys[i].max * 0.25, false) }
+        }
+    }
+}
+
+pub fn lose(mut w: World) {
+    w.phase = 3
+    w.phase_t = 0.0
+    w.k.lost_run += 1
+    if w.k.mode < 3 && w.k.cross < 10 { w.k.cross += 1 }
+    w.draw_dry = 0
+    let_go(mut w)
+    say(mut w, EV_LOSE, 0.0, 0.0, w.night_fluff, w.k.night)
+    beat(mut w, 40)
+    if w.k.mode == 4 { draft_over(mut w) }
+}
+
+pub fn win(mut w: World) {
+    w.phase = 2
+    w.phase_t = 0.0
+    let n = w.k.night
+    let_go(mut w)
+    say(mut w, EV_WIN, 0.0, 0.0, w.night_fluff, n)
+    // Easy nights they've already won don't cheer them up.
+    if w.k.mode != 0 || n >= w.k.best { w.k.cross = 0 }
+    if w.k.mode < 3 && w.k.won < 9999 { w.k.won += 1 }
+    if w.k.mode < 3 && w.k.won == 1 && w.k.washes >= FIND_ALL { beat(mut w, 48 + lower(w.k.washes.to_f64(), FIND_RETIE.to_f64()).to_u64()) }
+    let gift: u64 = 1 + (if boss_on(n) != NONE { 4 } else { 0 }) + (if has(w.k, TIN) { 1 } else { 0 })
+    // Buttons for nights already won are only found with the Button Tin.
+    if n >= w.k.reach || has(w.k, TIN) || w.k.mode > 1 { find_buttons(mut w, gift, 10.0, 5.5) }
+    earn(mut w, 8.0 * worth_scale(w.k), 10.0, 5.5)
+    let brag: u64 = 0
+    let top: f64 = -1.0
+    for i in 0..TOYS {
+        if w.toys[i].on == 1 && w.k.owned[i] == 1 {
+            w.k.served[i] += 1
+            if w.toys[i].dealt + w.toys[i].healed > top {
+                top = w.toys[i].dealt + w.toys[i].healed
+                brag = i
+            }
+        }
+    }
+    say(mut w, EV_BARK, 0.0, 0.0, 6.0, brag)
+    if w.k.mode == 3 { dream_won(mut w) }
+    if w.k.mode == 0 && n + 1 > w.k.best && n + 1 < NIGHTS + 1 { w.k.best = n + 1 }
+    if w.k.mode == 0 && n + 1 > w.k.reach { w.k.reach = n + 1 }
+    if w.k.mode == 0 { win_beats(mut w, n) }
+    if w.k.mode == 4 { draft_offer(mut w) }
+}
+
+pub fn next_night(mut w: World) {
+    if w.k.mode == 3 {
+        w.k.mode = 2
+        w.k.night = w.k.best
+        start_night(mut w)
+        return
+    }
+    if w.k.mode == 0 && w.k.night + 1 >= NIGHTS { w.k.mode = 1 }
+    if w.k.mode == 2 {
+        // After the ending the autumn can be walked again, night by night.
+        w.k.night = (w.k.night + 1) % NIGHTS
+    } else { w.k.night += 1 }
+    if w.k.night > NIGHTS { w.k.night = NIGHTS }
+    start_night(mut w)
+}
+
+// ---- Bosses ---------------------------------------------------------------
+
+priv fn arrive(mut w: World, f: u64) {
+    let kind = w.foes[f].kind
+    say(mut w, EV_BOSS, 0.0, 0.0, 0.0, kind)
+    w.foes[f].x = FIELD_W + 1.5
+    w.foes[f].cool = 2.0
+}
+
+priv fn standing_pick(mut w: World) -> u64 {
+    let n = standing(w)
+    if n == 0 { return NONE }
+    let k = (chance(mut w) * n.to_f64()).floor().to_u64()
+    for i in 0..TOYS {
+        if ready(w, i) && w.k.owned[i] == 1 {
+            if k == 0 { return i }
+            k -= 1
+        }
+    }
+    NONE
+}
+
+pub fn boss_step(mut w: World, f: u64, dt: f64) {
+    let e = w.foes[f]
+    if e.kind == F_GENERAL {
+        general_step(mut w, f, dt)
+        return
+    }
+    let post: f64 = if e.kind == F_VACUUM { 17.0 } else if e.kind == F_LEAK { 14.5 } else { 13.4 }
+    if e.x > post { w.foes[f].x -= (if e.x > FIELD_W - 1.0 { 2.0 } else { PESTS[e.kind].pace }) * dt }
+    w.foes[f].face = PI
+    if e.kind == F_DRAUGHT { w.foes[f].y = 5.5 + (e.age * 0.5).sin() * 2.6 }
+    if e.state == 1 {
+        w.foes[f].t -= dt
+        if w.foes[f].t <= 0.0 {
+            heavy_lands(mut w, f)
+            // Two or three blows in a row when it's angry.
+            if e.phase % 3 != 0 {
+                let i = standing_pick(mut w)
+                if i != NONE { wind_up(mut w, f, w.toys[i].x, w.toys[i].y, e.tr, 0.9) }
+                w.foes[f].phase += 1
+            }
+        }
+        return
+    }
+    if e.state == 2 {
+        w.foes[f].t -= dt
+        if w.foes[f].t <= 0.0 { w.foes[f].state = 0 }
+        return
+    }
+    weather(mut w, f, dt)
+    w.foes[f].cool = fade(e.cool, dt)
+    if e.cool > 0.0 || e.x > post + 0.5 { return }
+    let angry = e.hp < e.max * 0.5
+    w.foes[f].cool = PESTS[e.kind].rest * (if angry { 0.75 } else { 1.0 })
+    let turn_no = (e.age / 3.0).floor().to_u64()
+    let i = standing_pick(mut w)
+    if i == NONE { return }
+    let x = w.toys[i].x
+    let y = w.toys[i].y
+    if e.kind == F_GNAW {
+        if turn_no % 3 == 2 && alive(w) < 8 {
+            for n in 0..2u64 { let _ = hatch(mut w, F_MOTH, e.x - 0.5, 4.0 + n.to_f64() * 3.0) }
+        }
+        w.foes[f].phase = if angry { 1 } else { 0 }
+        wind_up(mut w, f, x, y, 1.5, 1.5)
+    } else if e.kind == F_LEAK {
+        if turn_no % 2 == 1 && alive(w) < 9 {
+            let _ = hatch(mut w, F_DRIP, e.x - 1.0, 3.0 + chance(mut w) * 5.0)
+        }
+        for n in 0..3u64 {
+            let o = standing_pick(mut w)
+            if o != NONE {
+                throw(mut w, Shot { on: 4, x: e.x, y: e.y, sx: e.x, sy: e.y, tx: w.toys[o].x + chance(mut w) - 0.5, ty: w.toys[o].y + chance(mut w) - 0.5, span: 1.2 + 0.25 * n.to_f64(), arc: 3.0, by: f, hit: e.hit * 0.3 })
+            }
+        }
+        wind_up(mut w, f, x, y, 1.9, 1.6)
+    } else if e.kind == F_DRAUGHT {
+        if turn_no % 2 == 0 && w.gust_warn <= 0.0 && w.gust <= 0.0 {
+            w.gust_warn = 1.8
+            say(mut w, EV_GUST, e.x, e.y, 1.0, 0)
+        } else { wind_up(mut w, f, x, y, 1.4, 1.3) }
+        if turn_no % 4 == 3 && alive(w) < 8 { let _ = hatch(mut w, F_WISP, e.x, 3.0 + chance(mut w) * 5.0) }
+    } else {
+        if turn_no % 3 == 0 && w.gust_warn <= 0.0 && w.suck <= 0.0 {
+            w.gust_warn = 2.0
+            say(mut w, EV_GUST, e.x, e.y, -1.0, 0)
+        } else {
+            w.foes[f].phase = if angry { 1 } else { 0 }
+            wind_up(mut w, f, x, y, 1.7, 1.5)
+        }
+        if turn_no % 3 == 1 && alive(w) < 9 { pack_now(mut w, F_BUNNY, 3) }
+    }
+}
+
+priv fn pack_now(mut w: World, kind: u64, n: u64) {
+    for j in 0..n { let _ = hatch(mut w, kind, FIELD_W, 2.5 + j.to_f64() * 2.6) }
+}
+
+/// Wind blows everyone back; suction drags everyone in. Furniture helps.
+priv fn weather(mut w: World, f: u64, dt: f64) {
+    let e = w.foes[f]
+    if w.gust_warn > 0.0 {
+        w.gust_warn -= dt
+        if w.gust_warn <= 0.0 {
+            w.foes[f].t = 4.0
+            if e.kind == F_VACUUM { w.suck = 1.0 } else { w.gust = 1.0 }
+            w.foes[f].tx = 4.0
+        }
+        return
+    }
+    if w.gust > 0.0 || w.suck > 0.0 {
+        w.foes[f].tx -= dt
+        if w.foes[f].tx <= 0.0 {
+            w.gust = 0.0
+            w.suck = 0.0
+            return
+        }
+        for i in 0..TOYS {
+            if !ready(w, i) { continue }
+            // Blown against the far wall, or up the pipe.
+            if w.gust > 0.0 && w.toys[i].x < 1.9 { hurt_toy(mut w, i, e.hit * 0.5 * dt, C_WIND, NONE) }
+            if w.suck > 0.0 && w.toys[i].x > e.x - 2.3 && w.toys[i].anchored == 0 {
+                w.toys[i].state = 5
+                w.toys[i].t = 0.0
+                say(mut w, EV_SWALLOW, w.toys[i].x, w.toys[i].y, 0.0, i)
+                relink(mut w)
+            }
+        }
+    }
+}
+
+/// Swallowed toys come back when the bag has been hit hard enough, or in time.
+pub fn cough_up(mut w: World, dt: f64) {
+    for i in 0..TOYS {
+        if w.toys[i].on == 0 || w.toys[i].state != 5 { continue }
+        w.toys[i].t += dt
+        let gone = w.boss == NONE || w.foes[w.boss].on == 0
+        if w.toys[i].t > 7.0 || gone {
+            w.toys[i].state = 0
+            w.toys[i].x = 13.5
+            w.toys[i].y = 3.0 + 0.4 * i.to_f64()
+            w.toys[i].vx = -8.0
+            w.toys[i].stun = 1.0
+            w.toys[i].guard = 1.5
+            say(mut w, EV_DODGE, w.toys[i].x, w.toys[i].y, 1.0, i)
+            hurt_toy(mut w, i, w.toys[i].max * 0.3, C_HEAVY, NONE)
+        }
+    }
+}
+
+pub fn boss_down(mut w: World, f: u64) {
+    let e = w.foes[f]
+    let more = false
+    for o in 0..FOES {
+        if o != f && w.foes[o].on == 1 && w.foes[o].kind >= 16 { more = true }
+    }
+    say(mut w, EV_BOSS, e.x, e.y, 1.0, e.kind)
+    if more { return }
+    w.boss = NONE
+    w.gust = 0.0
+    w.suck = 0.0
+    w.gust_warn = 0.0
+    find_buttons(mut w, 3, e.x, e.y)
+    for o in 0..FOES {
+        if o != f && w.foes[o].on == 1 && w.foes[o].state != 6 { hurt_foe(mut w, o, w.foes[o].max * 2.0, NONE) }
+    }
+}

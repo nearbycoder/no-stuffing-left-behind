@@ -1,0 +1,882 @@
+{
+ "title": "No Stuffing Left Behind",
+ "count": 146,
+ "upgrades": [
+  {
+   "id": "sharp",
+   "group": "Needlework",
+   "name": "Sharper Needle",
+   "text": "Every mend puts back 22% more stuffing. Can be sharpened again."
+  },
+  {
+   "id": "spool",
+   "group": "Needlework",
+   "name": "Bigger Spool",
+   "text": "Carry 40% more thread."
+  },
+  {
+   "id": "chains",
+   "group": "Needlework",
+   "name": "Chain Stitch",
+   "text": "Each extra toy on a thread makes the whole mend 12% stronger."
+  },
+  {
+   "id": "wax",
+   "group": "Needlework",
+   "name": "Waxed Thread",
+   "text": "Links take 25% more punishment before they snap. Can be waxed again."
+  },
+  {
+   "id": "timely",
+   "group": "Needlework",
+   "name": "A Stitch in Time",
+   "text": "Pull tight just before a heavy blow lands and it is blocked outright. The moment lasts 50% longer and the thread is returned."
+  },
+  {
+   "id": "double",
+   "group": "Needlework",
+   "name": "Double Thread",
+   "text": "Keep two threads tight at once."
+  },
+  {
+   "id": "quick",
+   "group": "Needlework",
+   "name": "Quick Paws",
+   "text": "The spool winds back 50% faster."
+  },
+  {
+   "id": "tuck",
+   "group": "Needlework",
+   "name": "Tuck It In",
+   "text": "Mending a full toy packs in up to 25% extra stuffing."
+  },
+  {
+   "id": "lead",
+   "group": "Needlework",
+   "name": "Lead by Example",
+   "text": "The first toy on the thread lends its power 50% more strongly."
+  },
+  {
+   "id": "salts",
+   "group": "Needlework",
+   "name": "Smelling Salts",
+   "text": "Flopped toys sit up with 65% of their stuffing, and swinging."
+  },
+  {
+   "id": "through",
+   "group": "Needlework",
+   "name": "Pull Through",
+   "text": "Pulling tight hauls the linked toys together and bowls over anything near the thread."
+  },
+  {
+   "id": "paws",
+   "group": "Needlework",
+   "name": "Steady Paws",
+   "text": "Time slows further while you draw."
+  },
+  {
+   "id": "knot",
+   "group": "Needlework",
+   "name": "Proper Knots",
+   "text": "Links last six seconds longer."
+  },
+  {
+   "id": "nine",
+   "group": "Needlework",
+   "name": "Saves Nine",
+   "text": "A Stitch in Time mends every toy on the floor for half."
+  },
+  {
+   "id": "tent",
+   "group": "Needlework",
+   "name": "Bell Tent",
+   "text": "Triangles shield 60% more, and shelter every toy standing inside."
+  },
+  {
+   "id": "hoop",
+   "group": "Needlework",
+   "name": "Embroidery Hoop",
+   "text": "Loops spin the toys for longer, wider and harder."
+  },
+  {
+   "id": "wheel",
+   "group": "Needlework",
+   "name": "Catherine Wheel",
+   "text": "Bows and stars go off twice."
+  },
+  {
+   "id": "draw",
+   "group": "Needlework",
+   "name": "Drawstring",
+   "text": "Anything caught inside a closed shape is held two seconds longer and hurt twice as much."
+  },
+  {
+   "id": "backst",
+   "group": "Needlework",
+   "name": "Backstitch",
+   "text": "Go back over a toy to mend it twice in one thread."
+  },
+  {
+   "id": "french",
+   "group": "Needlework",
+   "name": "French Knots",
+   "text": "A snapped thread leaves knots that go off like firecrackers."
+  },
+  {
+   "id": "triple",
+   "group": "Needlework",
+   "name": "Triple Thread",
+   "text": "Keep three threads tight at once."
+  },
+  {
+   "id": "goldeye",
+   "group": "Needlework",
+   "name": "Golden Eye",
+   "text": "A Stitch in Time knocks the attacker flat."
+  },
+  {
+   "id": "mouse1",
+   "group": "Workshop",
+   "name": "Bobbin the Apprentice",
+   "text": "A small mouse with a small needle mends whoever is worst off."
+  },
+  {
+   "id": "boots",
+   "group": "Workshop",
+   "name": "Mouse Boots",
+   "text": "Mice run and sew twice as fast."
+  },
+  {
+   "id": "mouse2",
+   "group": "Workshop",
+   "name": "Pip and Purl",
+   "text": "Two more mice join the sewing circle."
+  },
+  {
+   "id": "micelink",
+   "group": "Workshop",
+   "name": "Mice Learn to Link",
+   "text": "Mice tie each patient to the nearest toy."
+  },
+  {
+   "id": "darn",
+   "group": "Workshop",
+   "name": "Learn to Darn",
+   "text": "Toys mend themselves slowly when nothing is chewing on them."
+  },
+  {
+   "id": "treadle",
+   "group": "Workshop",
+   "name": "The Treadle Machine",
+   "text": "Runs your last thread again, by itself, every twelve seconds."
+  },
+  {
+   "id": "pedal",
+   "group": "Workshop",
+   "name": "Oiled Pedal",
+   "text": "The treadle runs every seven seconds."
+  },
+  {
+   "id": "card",
+   "group": "Workshop",
+   "name": "Pattern Cards",
+   "text": "The treadle can sew shapes, not just mends."
+  },
+  {
+   "id": "collect",
+   "group": "Workshop",
+   "name": "Fluff Collector",
+   "text": "Sweep up 50% more stuffing from everything."
+  },
+  {
+   "id": "tin",
+   "group": "Workshop",
+   "name": "Button Tin",
+   "text": "Every night won turns up one more button."
+  },
+  {
+   "id": "kettle",
+   "group": "Workshop",
+   "name": "Tea Between Waves",
+   "text": "The whole army is topped up by 25% before each wave."
+  },
+  {
+   "id": "lantern",
+   "group": "Workshop",
+   "name": "Brighter Lantern",
+   "text": "The fort lantern scorches anything that comes close."
+  },
+  {
+   "id": "bunting",
+   "group": "Workshop",
+   "name": "Bunting",
+   "text": "Linked toys fight 20% faster. Flags go up along the thread."
+  },
+  {
+   "id": "shift",
+   "group": "Workshop",
+   "name": "The Night Shift",
+   "text": "The army earns twice as much while you are away."
+  },
+  {
+   "id": "eye",
+   "group": "Workshop",
+   "name": "Weather Eye",
+   "text": "Heavy blows are signalled half a second sooner."
+  },
+  {
+   "id": "fetch",
+   "group": "Workshop",
+   "name": "Mice Fetch the Fallen",
+   "text": "Mice sit flopped toys back up."
+  },
+  {
+   "id": "firm",
+   "group": "The Army",
+   "name": "Firmer Stuffing",
+   "text": "Every toy holds 22% more stuffing. Can be firmed again."
+  },
+  {
+   "id": "claws",
+   "group": "The Army",
+   "name": "Pointier Bits",
+   "text": "Every toy hits 22% harder. Can be sharpened again."
+  },
+  {
+   "id": "room1",
+   "group": "The Army",
+   "name": "Budge Up",
+   "text": "A fourth toy can join the line."
+  },
+  {
+   "id": "room2",
+   "group": "The Army",
+   "name": "Room for One More",
+   "text": "A fifth toy can join the line."
+  },
+  {
+   "id": "room3",
+   "group": "The Army",
+   "name": "Squeeze In",
+   "text": "A sixth toy can join the line."
+  },
+  {
+   "id": "room4",
+   "group": "The Army",
+   "name": "Everybody on the Bed",
+   "text": "A seventh toy can join the line."
+  },
+  {
+   "id": "drill",
+   "group": "The Army",
+   "name": "Drill Practice",
+   "text": "Rows matter: the front takes 15% less, the middle hits 15% harder, the back reaches 25% further."
+  },
+  {
+   "id": "buddy",
+   "group": "The Army",
+   "name": "Buddy System",
+   "text": "Toys standing shoulder to shoulder hit 20% harder."
+  },
+  {
+   "id": "socks",
+   "group": "The Army",
+   "name": "Warm Socks",
+   "text": "Toys move 35% faster and strike 12% faster."
+  },
+  {
+   "id": "grit",
+   "group": "The Army",
+   "name": "Stiff Upper Lip",
+   "text": "A toy that should flop fights on for three seconds first."
+  },
+  {
+   "id": "parade",
+   "group": "The Army",
+   "name": "Passing Parade",
+   "text": "Formations and rows count double."
+  },
+  {
+   "id": "cotton",
+   "group": "The Army",
+   "name": "Cotton Bombs",
+   "text": "Every sixth strike lobs a cotton bomb."
+  },
+  {
+   "id": "l_all",
+   "group": "Lifeline",
+   "name": "One for All",
+   "text": "Every toy on a thread adds 10% to the damage of everyone on it."
+  },
+  {
+   "id": "l_one",
+   "group": "Lifeline",
+   "name": "All for One",
+   "text": "Mending that would be wasted flows to whoever on the thread needs it most."
+  },
+  {
+   "id": "l_rope",
+   "group": "Lifeline",
+   "name": "Rope Team",
+   "text": "The thread itself soaks up 35% of every blow."
+  },
+  {
+   "id": "l_pulse",
+   "group": "Lifeline",
+   "name": "Heartbeat",
+   "text": "Tight threads beat every two seconds, mending everyone on them."
+  },
+  {
+   "id": "l_long",
+   "group": "Lifeline",
+   "name": "Long Arm of the Seam",
+   "text": "Carry 60% more thread."
+  },
+  {
+   "id": "l_heart",
+   "group": "Lifeline",
+   "name": "Heart Line",
+   "text": "When a linked toy would flop, the thread snaps instead."
+  },
+  {
+   "id": "l_choir",
+   "group": "Lifeline",
+   "name": "Choir",
+   "text": "The last toy on the thread lends its power too."
+  },
+  {
+   "id": "l_zap",
+   "group": "Lifeline",
+   "name": "Second Heartbeat",
+   "text": "Each beat stings everything touching the thread."
+  },
+  {
+   "id": "l_never",
+   "group": "Lifeline",
+   "name": "Never Let Go",
+   "text": "Links never wear off. Only force can break them."
+  },
+  {
+   "id": "l_every",
+   "group": "Lifeline",
+   "name": "Everyone",
+   "text": "Thread the whole army at once and nobody can be hurt for three seconds."
+  },
+  {
+   "id": "o_second",
+   "group": "Overstuffed",
+   "name": "Second Helping",
+   "text": "Toys can be packed with up to 60% extra stuffing."
+  },
+  {
+   "id": "o_burst",
+   "group": "Overstuffed",
+   "name": "Bursting at the Seams",
+   "text": "A toy packed full goes off, flinging stuffing at everything nearby."
+  },
+  {
+   "id": "o_round",
+   "group": "Overstuffed",
+   "name": "Big and Round",
+   "text": "Overstuffed toys swell up and hit 25% harder."
+  },
+  {
+   "id": "o_bounce",
+   "group": "Overstuffed",
+   "name": "Bouncy",
+   "text": "Overstuffed toys knock back whatever touches them."
+  },
+  {
+   "id": "o_extra",
+   "group": "Overstuffed",
+   "name": "Extra Filling",
+   "text": "Mends are 40% stronger on toys that are already full."
+  },
+  {
+   "id": "o_cloud",
+   "group": "Overstuffed",
+   "name": "Fluff Cloud",
+   "text": "Bursts leave drifting fluff that mends whoever it lands on."
+  },
+  {
+   "id": "o_chain",
+   "group": "Overstuffed",
+   "name": "Chain Reaction",
+   "text": "A burst packs stuffing into every toy close by."
+  },
+  {
+   "id": "o_pop",
+   "group": "Overstuffed",
+   "name": "Popcorn",
+   "text": "Bursts throw six cotton shots."
+  },
+  {
+   "id": "o_cushion",
+   "group": "Overstuffed",
+   "name": "Cushioned",
+   "text": "Extra stuffing soaks up 60% more."
+  },
+  {
+   "id": "o_too",
+   "group": "Overstuffed",
+   "name": "Too Much",
+   "text": "Toys hold 150% extra, and burst two and a half times as hard."
+  },
+  {
+   "id": "t_wire",
+   "group": "Tripwire",
+   "name": "Cheese Wire",
+   "text": "A tight thread cuts anything that crosses it."
+  },
+  {
+   "id": "t_twang",
+   "group": "Tripwire",
+   "name": "Twang",
+   "text": "Pulling tight sends a shock down the whole line."
+  },
+  {
+   "id": "t_piano",
+   "group": "Tripwire",
+   "name": "Piano Wire",
+   "text": "Tripwires last twice as long, and you can keep two more."
+  },
+  {
+   "id": "t_barb",
+   "group": "Tripwire",
+   "name": "Hook and Eye",
+   "text": "Anything that crosses a thread is snagged and slowed."
+  },
+  {
+   "id": "t_guy",
+   "group": "Tripwire",
+   "name": "Guy Ropes",
+   "text": "Toys tied to furniture take 35% less damage."
+  },
+  {
+   "id": "t_elastic",
+   "group": "Tripwire",
+   "name": "Elastic",
+   "text": "A thread that snaps gives back every blow it soaked up."
+  },
+  {
+   "id": "t_static",
+   "group": "Tripwire",
+   "name": "Wool Static",
+   "text": "Sparks jump between enemies caught on the same thread."
+  },
+  {
+   "id": "t_loom",
+   "group": "Tripwire",
+   "name": "The Loom",
+   "text": "Tight threads twang again by themselves every three seconds."
+  },
+  {
+   "id": "t_snare",
+   "group": "Tripwire",
+   "name": "Snare Drum",
+   "text": "Tripped enemies stay down longer and take 60% more."
+  },
+  {
+   "id": "t_cradle",
+   "group": "Tripwire",
+   "name": "Cat's Cradle",
+   "text": "Where two threads cross, everything nearby is shredded."
+  },
+  {
+   "id": "p_spare",
+   "group": "Patchwork",
+   "name": "Spare Fabric",
+   "text": "Patches cost nothing, every toy can wear two, and each makes its wearer 12% stronger."
+  },
+  {
+   "id": "p_appli",
+   "group": "Patchwork",
+   "name": "Appliqué",
+   "text": "Every tear you close makes that toy 5% tougher and stronger for the night."
+  },
+  {
+   "id": "p_harle",
+   "group": "Patchwork",
+   "name": "Harlequin",
+   "text": "Each different power on a thread adds 10% to everyone on it."
+  },
+  {
+   "id": "p_claws",
+   "group": "Patchwork",
+   "name": "Borrowed Claws",
+   "text": "Patched toys also strike the way their donor does."
+  },
+  {
+   "id": "p_bee",
+   "group": "Patchwork",
+   "name": "Quilting Bee",
+   "text": "The quilt fills 70% faster."
+  },
+  {
+   "id": "p_crazy",
+   "group": "Patchwork",
+   "name": "Crazy Quilt",
+   "text": "A thread shares the powers of its first three toys."
+  },
+  {
+   "id": "p_off",
+   "group": "Patchwork",
+   "name": "Offcuts",
+   "text": "A flopped toy leaves a scrap that fights on for eight seconds."
+  },
+  {
+   "id": "p_learn",
+   "group": "Patchwork",
+   "name": "The Big Softy Learns",
+   "text": "The quilted creature lasts six seconds longer and uses every power inside it."
+  },
+  {
+   "id": "p_match",
+   "group": "Patchwork",
+   "name": "Matching Set",
+   "text": "Patched powers work 50% more strongly."
+  },
+  {
+   "id": "p_encore",
+   "group": "Patchwork",
+   "name": "One Big Family",
+   "text": "When the quilt comes apart, every toy comes out full."
+  },
+  {
+   "id": "h_hands",
+   "group": "Heirlooms",
+   "name": "Old Paws",
+   "text": "Start each run with Sharper Needle, Bigger Spool, Chain Stitch and Double Thread."
+  },
+  {
+   "id": "h_thimble",
+   "group": "Heirlooms",
+   "name": "The Good Thimble",
+   "text": "Tapping a toy costs no thread and mends half as much again."
+  },
+  {
+   "id": "h_cedar",
+   "group": "Heirlooms",
+   "name": "Cedar Chips",
+   "text": "Everything is worth 50% more stuffing, for good."
+  },
+  {
+   "id": "h_two",
+   "group": "Heirlooms",
+   "name": "Two Patterns",
+   "text": "Follow two patterns at once."
+  },
+  {
+   "id": "h_buttons",
+   "group": "Heirlooms",
+   "name": "Grandmother's Buttons",
+   "text": "Find half as many buttons again."
+  },
+  {
+   "id": "h_thread",
+   "group": "Heirlooms",
+   "name": "Heirloom Thread",
+   "text": "Carry 35% more thread and wind it back faster, for good."
+  },
+  {
+   "id": "h_tree",
+   "group": "Heirlooms",
+   "name": "Family Tree",
+   "text": "One more toy can always join the line."
+  },
+  {
+   "id": "h_muscle",
+   "group": "Heirlooms",
+   "name": "Muscle Memory",
+   "text": "Mice buy more ranks of anything you already own, when it is cheap."
+  },
+  {
+   "id": "h_eve",
+   "group": "Heirlooms",
+   "name": "Long Evenings",
+   "text": "The fort takes twice the punishment and the army starts each night overstuffed."
+  },
+  {
+   "id": "h_names",
+   "group": "Heirlooms",
+   "name": "Names on the Labels",
+   "text": "A toy grows 1% stronger for every night it has served."
+  },
+  {
+   "id": "h_sciss",
+   "group": "Heirlooms",
+   "name": "Good Scissors",
+   "text": "Unpicking a pattern gives back everything it cost, instead of seven tenths."
+  },
+  {
+   "id": "h_gold",
+   "group": "Heirlooms",
+   "name": "The Golden Needle",
+   "text": "The first heavy blow of each wave is always stitched in time."
+  },
+  {
+   "id": "charge-",
+   "group": "Temperaments",
+   "name": "Charge!",
+   "text": "Dashes at the biggest thing in the room and bowls it over."
+  },
+  {
+   "id": "hold-the-line",
+   "group": "Temperaments",
+   "name": "Hold the Line",
+   "text": "Stands his ground. Enemies pick on him first, and toys beside him take 20% less."
+  },
+  {
+   "id": "nervous-volley",
+   "group": "Temperaments",
+   "name": "Nervous Volley",
+   "text": "Panics, and flings two extra shots at whoever is closest."
+  },
+  {
+   "id": "careful-aim",
+   "group": "Temperaments",
+   "name": "Careful Aim",
+   "text": "Breathes out first. Every shot hits 35% harder."
+  },
+  {
+   "id": "bite-everyone",
+   "group": "Temperaments",
+   "name": "Bite Everyone",
+   "text": "Every bite catches everything within reach."
+  },
+  {
+   "id": "latch-on",
+   "group": "Temperaments",
+   "name": "Latch On",
+   "text": "Won't let go. Each bite on the same enemy is 12% stronger."
+  },
+  {
+   "id": "all-pins-out",
+   "group": "Temperaments",
+   "name": "All Pins Out",
+   "text": "Fires five pins every three seconds."
+  },
+  {
+   "id": "mind-the-pins",
+   "group": "Temperaments",
+   "name": "Mind the Pins",
+   "text": "Toys nearby borrow her prickles."
+  },
+  {
+   "id": "nine-lives",
+   "group": "Temperaments",
+   "name": "Nine Lives",
+   "text": "Gets away with it three times a night."
+  },
+  {
+   "id": "first-blood",
+   "group": "Temperaments",
+   "name": "First Blood",
+   "text": "The first strike on a fresh enemy does three and a half times the harm."
+  },
+  {
+   "id": "fast-tempo",
+   "group": "Temperaments",
+   "name": "Fast Tempo",
+   "text": "The whole army can hear the drum."
+  },
+  {
+   "id": "slow-march",
+   "group": "Temperaments",
+   "name": "Slow March",
+   "text": "Toys near the drum take 18% less."
+  },
+  {
+   "id": "never-forgets",
+   "group": "Temperaments",
+   "name": "Never Forgets",
+   "text": "Every blow taken makes her hit harder, all night."
+  },
+  {
+   "id": "gentle-giant",
+   "group": "Temperaments",
+   "name": "Gentle Giant",
+   "text": "Her stomps mend the toys around her."
+  },
+  {
+   "id": "golden-fleece",
+   "group": "Temperaments",
+   "name": "Golden Fleece",
+   "text": "The army earns 30% more stuffing while she's standing."
+  },
+  {
+   "id": "thick-wool",
+   "group": "Temperaments",
+   "name": "Thick Wool",
+   "text": "Wraps toys nearby in a woolly shield."
+  },
+  {
+   "id": "cold-snap",
+   "group": "Temperaments",
+   "name": "Cold Snap",
+   "text": "One strike in five freezes an enemy solid."
+  },
+  {
+   "id": "belly-slide",
+   "group": "Temperaments",
+   "name": "Belly Slide",
+   "text": "Every third strike goes straight through the crowd."
+  },
+  {
+   "id": "eight-arms",
+   "group": "Temperaments",
+   "name": "Eight Arms",
+   "text": "Strikes eight enemies at once instead of three."
+  },
+  {
+   "id": "ink",
+   "group": "Temperaments",
+   "name": "Ink",
+   "text": "Everything she touches is slowed."
+  },
+  {
+   "id": "pirouette",
+   "group": "Temperaments",
+   "name": "Pirouette",
+   "text": "Answers every blow she dodges."
+  },
+  {
+   "id": "kiss-it-better",
+   "group": "Temperaments",
+   "name": "Kiss It Better",
+   "text": "Every dodge mends whoever needs it most."
+  },
+  {
+   "id": "high-ground",
+   "group": "Temperaments",
+   "name": "High Ground",
+   "text": "Can see, and hit, the whole floor."
+  },
+  {
+   "id": "long-neck",
+   "group": "Temperaments",
+   "name": "Long Neck",
+   "text": "Also swings his neck at anything close."
+  },
+  {
+   "id": "cannonball",
+   "group": "Temperaments",
+   "name": "Cannonball",
+   "text": "Lands half as wide again."
+  },
+  {
+   "id": "hopscotch",
+   "group": "Temperaments",
+   "name": "Hopscotch",
+   "text": "Every second leap is followed by another at once."
+  },
+  {
+   "id": "understudy",
+   "group": "Temperaments",
+   "name": "Understudy",
+   "text": "Copies two neighbours instead of one."
+  },
+  {
+   "id": "left-hook",
+   "group": "Temperaments",
+   "name": "Left Hook",
+   "text": "Every strike lands twice."
+  },
+  {
+   "id": "hot-breath",
+   "group": "Temperaments",
+   "name": "Hot Breath",
+   "text": "A longer, wider breath."
+  },
+  {
+   "id": "warm-glow",
+   "group": "Temperaments",
+   "name": "Warm Glow",
+   "text": "Dries and mends everyone near."
+  },
+  {
+   "id": "true-colours",
+   "group": "Temperaments",
+   "name": "True Colours",
+   "text": "The whole army fights faster just for seeing them."
+  },
+  {
+   "id": "soft-wings",
+   "group": "Temperaments",
+   "name": "Soft Wings",
+   "text": "Every wingbeat mends twice as much."
+  },
+  {
+   "id": "moth",
+   "group": "Embroidery",
+   "name": "Moonmoth",
+   "text": "35% less harm from flying things, and 30% more to them."
+  },
+  {
+   "id": "oak",
+   "group": "Embroidery",
+   "name": "Oak Leaf",
+   "text": "Holds 30% more stuffing."
+  },
+  {
+   "id": "rose",
+   "group": "Embroidery",
+   "name": "Briar Rose",
+   "text": "Whatever bites this toy is pricked for a third of the harm."
+  },
+  {
+   "id": "bolt",
+   "group": "Embroidery",
+   "name": "Lightning",
+   "text": "Moves and strikes 25% faster."
+  },
+  {
+   "id": "drop",
+   "group": "Embroidery",
+   "name": "Raindrop",
+   "text": "Never gets soaked, and mends 25% better."
+  },
+  {
+   "id": "anchor",
+   "group": "Embroidery",
+   "name": "Anchor",
+   "text": "Can't be blown, dragged or knocked over."
+  },
+  {
+   "id": "sun",
+   "group": "Embroidery",
+   "name": "Sunburst",
+   "text": "Goes off in warm light when badly hurt, mending everyone near."
+  },
+  {
+   "id": "heart",
+   "group": "Embroidery",
+   "name": "Heart",
+   "text": "Gets back up once each night without help."
+  },
+  {
+   "id": "sword",
+   "group": "Embroidery",
+   "name": "Little Sword",
+   "text": "Hits 35% harder."
+  },
+  {
+   "id": "swallow",
+   "group": "Embroidery",
+   "name": "Swallow",
+   "text": "Lends its power 60% more strongly when it leads the thread."
+  },
+  {
+   "id": "star",
+   "group": "Embroidery",
+   "name": "North Star",
+   "text": "A Stitch in Time on this toy also bursts like a star."
+  },
+  {
+   "id": "honey",
+   "group": "Embroidery",
+   "name": "Honeycomb",
+   "text": "Extra stuffing lasts, and there is 40% more room for it."
+  }
+ ]
+}

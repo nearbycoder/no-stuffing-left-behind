@@ -1,0 +1,18 @@
+namespace sim
+
+// When each story line is told. The words live with the voices in the client;
+// this only decides the moment, so they can never block the game.
+
+pub fn night_beats(mut w: World) {
+    let n = w.k.night
+    if n == 0 { beat(mut w, 0) } else if n < NIGHTS { beat(mut w, n) }
+}
+
+pub fn win_beats(mut w: World, n: u64) {
+    if n == 5 { beat(mut w, 42) }
+    if n == 11 { beat(mut w, 43) }
+    if n == 17 { beat(mut w, 44) }
+    if n == 23 { beat(mut w, 45) }
+    if n == 26 { beat(mut w, 46) }
+    if n == 29 { beat(mut w, 47) }
+}

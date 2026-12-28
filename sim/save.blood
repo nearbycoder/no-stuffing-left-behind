@@ -1,0 +1,77 @@
+namespace sim
+
+// A save is a Keep, byte for byte. The page checks length and checksum;
+// this checks that it could have come from a real game before it goes live.
+
+priv fn fine(x: f64, most: f64) -> bool { std.f64.is_finite(x) && x >= 0.0 && x <= most }
+
+pub fn sane(k: Keep) -> bool {
+    if k.version != 3 || k.mode > 4 || k.mode == 4 { return false }
+    if k.best > NIGHTS || k.night > NIGHTS || k.reach > NIGHTS { return false }
+    if k.night > k.best && k.mode < 3 { return false }
+    if k.ended > 1 || (k.mode >= 2 && k.ended == 0) { return false }
+    if k.mode == 1 && k.best < NIGHTS { return false }
+    if !fine(k.fluff, 1.0e18) || !fine(k.earned, 1.0e18) || !fine(k.earned_all, 1.0e18) { return false }
+    if k.fluff > k.earned_all + 1.0e6 { return false }
+    if k.buttons > 100000 || k.floss > k.floss_all || k.floss_all > 100000 || k.washes > 100000 || k.won > 100000 { return false }
+    if k.pattern > 4 || k.pattern2 > 4 || (k.pattern2 > 0 && k.pattern2 == k.pattern) { return false }
+    // Counters are only ever counted up by hand or by the hour.
+    for n in [k.seed, k.strokes, k.timely, k.snaps, k.mended_foes, k.lost_run, k.draft_best, k.draft_toys] {
+        if n > 1000000000 { return false }
+    }
+    for n in k.shapes { if n > 1000000000 { return false } }
+    for n in k.hurt_by { if n > 1000000000 { return false } }
+    for n in k.emb_night { if n > NIGHTS { return false } }
+    if !fine(k.clock, 1.0e9) || k.seam_n > NODES || k.seam_closed > 1 || k.auto_on > 1 { return false }
+    if k.cross > 10 || k.assist > 2 || k.calm > 1 || k.dream >= DREAMS || k.dreams_won >= (1u64 << DREAMS) { return false }
+    for id in 0..PATCHES {
+        let p = BOOK[id]
+        if k.patch[id] > p.max { return false }
+        if k.patch[id] > 0 {
+            if p.need < PATCHES && !got(k, p.need) { return false }
+            if p.fork < PATCHES && k.patch[p.fork] > 0 { return false }
+            if p.night > k.best && id != DOUBLE { return false }
+            if pattern_of(id) > 0 && !follows(k, pattern_of(id)) { return false }
+        }
+    }
+    let standing_at: u64 = 0
+    for i in 0..TOYS {
+        if k.owned[i] > 1 || (k.slot[i] > 8 && k.slot[i] != NONE) { return false }
+        if k.slot[i] < 9 {
+            if k.owned[i] == 0 { return false }
+            let bit = 1u64 << k.slot[i]
+            if standing_at & bit != 0 { return false }
+            standing_at |= bit
+        }
+        if k.temper[i] > 2 || k.temper_owned[i] > 1 || (k.temper[i] > 0 && k.temper_owned[i] == 0) { return false }
+        for g in [k.graft[i], k.graft2[i]] {
+            if g != NONE && (g >= TOYS || g == i || k.owned[g] == 0) { return false }
+        }
+        for j in 0..5u64 {
+            if k.emb[i * 5 + j] > MOTIFS { return false }
+        }
+        if k.scars[i] > k.scars_all[i] { return false }
+        for n in [k.scars_all[i], k.kills[i], k.mends[i], k.flops[i], k.served[i]] {
+            if n > 1000000000 { return false }
+        }
+        if k.joined[i] > NIGHTS + 1 { return false }
+    }
+    if k.owned[REGINALD] == 0 || k.owned[CORDUROY] == 0 { return false }
+    for j in 0..k.seam_n {
+        if k.seam[j] >= TOYS && (k.seam[j] < N_ANCHOR || k.seam[j] >= N_ANCHOR + ANCHORS) { return false }
+    }
+    for d in 0..DREAMS {
+        if !fine(k.dream_best[d], 1.0e6) { return false }
+    }
+    true
+}
+
+/// About what one night is worth at this point, for time spent away.
+pub fn night_income(k: Keep) -> f64 { 95.0 * worth_scale(k) * thrift(k) }
+
+/// Time away earns, with quickly shrinking returns, about six nights' worth at most.
+pub fn away(k: Keep, seconds: f64) -> f64 {
+    if !std.f64.is_finite(seconds) || seconds < 60.0 { return 0.0 }
+    let s = lower(seconds, 43200.0)
+    (night_income(k) * 12.0 * away_rate(k) * (1.0 - std.f64.exp(-s / 7200.0))).floor()
+}
