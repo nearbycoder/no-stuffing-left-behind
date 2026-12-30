@@ -8,7 +8,7 @@ They do the fighting. You do the sewing.
 
 An idle game about mending. A plush army defends the attic every night, badly, and you have the needle: draw one glowing thread from toy to toy and pull it tight. A campaign takes about two hours, more if you wander, and it carries on earning while you're away.
 
-It's free, it runs in a browser with WebGL2, and it saves on your own machine. There is no sign-in, no advert and no tracking.
+It's free, it runs in a browser with WebGL2, and it saves on your own machine. There are no adverts, accounts, cookies or player tracking. The website counts visitors, page views and play clicks anonymously.
 
 | | Draw a thread | Drop it | Next patch | Workbox | Quilt everyone |
 |---|---|---|---|---|---|

@@ -67,6 +67,8 @@ const test = async (name, f, opts = {}) => {
     if (m.type() === 'error' && !m.text().includes('Navigated away from page')) errs.push(m.text())
   })
   page.on('request', q => {
+    // The front page, and only the front page, has the anonymous counter.
+    if (page.url() === base && q.url().startsWith('https://app.bloodhog.com/')) return
     if (!q.url().startsWith(base) && !/^(data|blob):/.test(q.url())) away.push(q.url())
   })
   page.on('response', r => {
