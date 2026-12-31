@@ -3,9 +3,9 @@
 # tests, checker and linter. The compiler cache has to live outside the checkout.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BLOOD="${BLOOD:-$HOME/.blood/toolchains/v0.0.24/blood}"
+BLOOD="${BLOOD:-$HOME/.blood/toolchains/v0.0.28/blood}"
 [[ -x "$BLOOD" ]] || BLOOD=$(command -v blood)
-"$BLOOD" --version | grep -qF "blood 0.0.24 " || { echo "Blood 0.0.24 is needed" >&2; exit 1; }
+"$BLOOD" --version | grep -qF "blood 0.0.28 " || { echo "Blood 0.0.28 is needed" >&2; exit 1; }
 if [[ -z "${STUFFING_CACHE:-}" ]]; then
   STUFFING_CACHE=$(mktemp -d "${TMPDIR:-/tmp}/stuffing.XXXXXXXX")
   trap 'rm -rf -- "$STUFFING_CACHE"' EXIT

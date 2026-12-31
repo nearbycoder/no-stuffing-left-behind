@@ -37,7 +37,7 @@ The toys are made of code too: `tools/models/` builds every body, ear and seam, 
 
 ## Build and test
 
-You need Blood 0.0.24 and Node 22 or later. `docs/` already holds a build, so to look around you can just serve that folder.
+You need Blood 0.0.28 and Node 22 or later. `docs/` already holds a build, so to look around you can just serve that folder.
 
 ```sh
 tools/build.sh check           # rules tests, checker, linter, then docs/play/game.wasm

@@ -26,19 +26,6 @@
   "slowest": 124
  },
  {
-  "style": "patchwork",
-  "seed": 11,
-  "ended": 1,
-  "minutes": 164.4,
-  "nights": 55,
-  "losses": 11,
-  "washes": 6,
-  "strokes": 2181,
-  "wash": 12.5,
-  "pattern": 6.6,
-  "slowest": 69
- },
- {
   "style": "middling",
   "seed": 11,
   "ended": 1,
@@ -50,6 +37,19 @@
   "wash": 12,
   "pattern": 7.2,
   "slowest": 217
+ },
+ {
+  "style": "patchwork",
+  "seed": 11,
+  "ended": 1,
+  "minutes": 164.4,
+  "nights": 55,
+  "losses": 11,
+  "washes": 6,
+  "strokes": 2181,
+  "wash": 12.5,
+  "pattern": 6.6,
+  "slowest": 69
  },
  {
   "style": "lifeline",
@@ -78,19 +78,6 @@
   "slowest": 88
  },
  {
-  "style": "overstuffed",
-  "seed": 23,
-  "ended": 1,
-  "minutes": 117.6,
-  "nights": 45,
-  "losses": 2,
-  "washes": 5,
-  "strokes": 2317,
-  "wash": 12,
-  "pattern": 8.4,
-  "slowest": 195
- },
- {
   "style": "clumsy",
   "seed": 11,
   "ended": 1,
@@ -104,17 +91,17 @@
   "slowest": 155
  },
  {
-  "style": "lifeline",
+  "style": "overstuffed",
   "seed": 23,
   "ended": 1,
-  "minutes": 207.5,
-  "nights": 47,
-  "losses": 7,
+  "minutes": 117.6,
+  "nights": 45,
+  "losses": 2,
   "washes": 5,
-  "strokes": 3878,
-  "wash": 12.4,
-  "pattern": 7.7,
-  "slowest": 188
+  "strokes": 2317,
+  "wash": 12,
+  "pattern": 8.4,
+  "slowest": 195
  },
  {
   "style": "tripwire",
@@ -128,6 +115,19 @@
   "wash": 14.5,
   "pattern": 6.8,
   "slowest": 132
+ },
+ {
+  "style": "lifeline",
+  "seed": 23,
+  "ended": 1,
+  "minutes": 207.5,
+  "nights": 47,
+  "losses": 7,
+  "washes": 5,
+  "strokes": 3878,
+  "wash": 12.4,
+  "pattern": 7.7,
+  "slowest": 188
  },
  {
   "style": "middling",
@@ -156,19 +156,6 @@
   "slowest": 61
  },
  {
-  "style": "card",
-  "seed": 23,
-  "ended": 1,
-  "minutes": 112.6,
-  "nights": 50,
-  "losses": 6,
-  "washes": 5,
-  "strokes": 1718,
-  "wash": 12,
-  "pattern": 7.3,
-  "slowest": 117
- },
- {
   "style": "middling",
   "seed": 5,
   "ended": 1,
@@ -195,6 +182,19 @@
   "slowest": 135
  },
  {
+  "style": "card",
+  "seed": 23,
+  "ended": 1,
+  "minutes": 112.6,
+  "nights": 50,
+  "losses": 6,
+  "washes": 5,
+  "strokes": 1718,
+  "wash": 12,
+  "pattern": 7.3,
+  "slowest": 117
+ },
+ {
   "style": "clumsy",
   "seed": 23,
   "ended": 1,
@@ -209,19 +209,6 @@
  },
  {
   "style": "middling",
-  "seed": 7,
-  "ended": 1,
-  "minutes": 122.9,
-  "nights": 47,
-  "losses": 3,
-  "washes": 5,
-  "strokes": 1985,
-  "wash": 12,
-  "pattern": 7,
-  "slowest": 186
- },
- {
-  "style": "middling",
   "seed": 8,
   "ended": 1,
   "minutes": 116.3,
@@ -232,5 +219,18 @@
   "wash": 12,
   "pattern": 6.9,
   "slowest": 135
+ },
+ {
+  "style": "middling",
+  "seed": 7,
+  "ended": 1,
+  "minutes": 122.9,
+  "nights": 47,
+  "losses": 3,
+  "washes": 5,
+  "strokes": 1985,
+  "wash": 12,
+  "pattern": 7,
+  "slowest": 186
  }
 ]
